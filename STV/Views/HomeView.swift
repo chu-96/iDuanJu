@@ -8,11 +8,10 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject private var gate = SourceGate.shared
     @ObservedObject private var pluginStore = PluginStore.shared
-    @ObservedObject private var cmsStore = CMSStore.shared
     @State private var source: HomeSource
     @State private var scrollSourceKey: String?
     @State private var subs: [HomeSource: HomeTab]
-    /// Cached: building it walks every site, plugin and 采集站, and it used to run several times per body.
+    /// Cached: building it walks every site and plugin, and it used to run several times per body.
     @State private var sources: [HomeSource] = HomeSource.all
     @State private var topEntries: [HomeTopEntry] = HomeSource.topBarEntries
     @State private var editingFolder: HomeFolder? = nil
@@ -53,7 +52,7 @@ struct HomeView: View {
     private var indicator: CGFloat { bottomInset >= GlassTabBar.clearance ? bottomInset - GlassTabBar.clearance : bottomInset }
     private var pinned: Bool { scrolled[source] ?? false }
     private var sourceRevisionToken: String {
-        "\(gate.revision)-\(pluginStore.revision)-\(cmsStore.revision)"
+        "\(gate.revision)-\(pluginStore.revision)"
     }
 
     init() {
@@ -97,9 +96,14 @@ struct HomeView: View {
                 HomeTabBarScrollBinder(
                     bindToken: "\(s.key)|\(subTab.hashValue)|\(sourceRevisionToken)",
                     headerTravel: max(headerSpan?.bottom ?? 168, 108),
-                    onHeaderCollapse: { next in
-                        if abs(next - headerCollapse) > 0.008 {
-                            headerCollapse = next
+                    currentCollapse: headerCollapse,
+                    onHeaderCollapse: { next, animated in
+                        if abs(next - headerCollapse) > 0.008 || (next == 0 && headerCollapse > 0) || (next == 1 && headerCollapse < 1) {
+                            if animated {
+                                withAnimation(.easeOut(duration: 0.22)) { headerCollapse = next }
+                            } else {
+                                headerCollapse = next
+                            }
                         }
                     }
                 )
@@ -262,6 +266,11 @@ struct HomeView: View {
                 withAnimation(.easeOut(duration: 0.2)) { headerCollapse = 0 }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .stvDockDidExpand)) { _ in
+            if rootTabActive && headerCollapse > 0 {
+                withAnimation(.easeOut(duration: 0.22)) { headerCollapse = 0 }
+            }
+        }
         .compatOnChange(of: scrollSourceKey) { nextKey in
             guard let nextKey, nextKey != source.key, let next = sources.first(where: { $0.key == nextKey }) else { return }
             if !visited.contains(next) { visited.insert(next) }
@@ -278,7 +287,7 @@ struct HomeView: View {
         .onAppear {
             refreshSources()
             if !onboardingDone {
-                if pluginStore.plugins.isEmpty && cmsStore.sites.isEmpty {
+                if pluginStore.plugins.isEmpty {
                     showOnboarding = true
                 } else {
                     onboardingDone = true
@@ -675,12 +684,6 @@ struct HomeView: View {
                     refreshSources()
                     homeToast = "已彻底卸载「\(item.rawLabel)」"
                 } label: { Label("彻底卸载插件", systemImage: "trash") }
-            } else if let ck = ds.cmsKey {
-                Button(role: .destructive) {
-                    cmsStore.remove(ck)
-                    refreshSources()
-                    homeToast = "已删除采集站「\(item.rawLabel)」"
-                } label: { Label("删除采集站", systemImage: "trash") }
             }
         default:
             EmptyView()
@@ -691,23 +694,20 @@ struct HomeView: View {
         let all = HomeSource.allManageable
         let shorts = all.filter { channelBucket(for: $0) == .shortdrama }.map(\.key)
         let videos = all.filter { channelBucket(for: $0) == .video }.map(\.key)
-        let cms = all.filter { channelBucket(for: $0) == .cms }.map(\.key)
         var created = 0
         if shorts.count >= 2 { _ = gate.createFolder(name: "短剧", icon: "bolt", sourceKeys: shorts); created += 1 }
         if videos.count >= 2 { _ = gate.createFolder(name: "影视", icon: "film", sourceKeys: videos); created += 1 }
-        if cms.count >= 2 { _ = gate.createFolder(name: "采集站", icon: "server", sourceKeys: cms); created += 1 }
         refreshSources()
         homeToast = created > 0 ? "已按类型自动生成 \(created) 个顶栏文件夹" : "同类型片源不足 2 个，可长按任意标签手动建组"
     }
 
     private enum HomeChannelBucket: String, CaseIterable {
-        case shortdrama, video, cms, builtin, other
+        case shortdrama, video, builtin, other
 
         var label: String {
             switch self {
             case .shortdrama: "短剧插件"
             case .video: "长视频插件"
-            case .cms: "采集站"
             case .builtin: "内置与功能"
             case .other: "其他片源"
             }
@@ -717,7 +717,6 @@ struct HomeView: View {
             switch self {
             case .shortdrama: "film.stack"
             case .video: "play.rectangle.fill"
-            case .cms: "server.rack"
             case .builtin: "square.grid.2x2.fill"
             case .other: "puzzlepiece.extension"
             }
@@ -727,7 +726,6 @@ struct HomeView: View {
             switch self {
             case .shortdrama: STVTheme.accent
             case .video: Color(red: 0.35, green: 0.56, blue: 0.96)
-            case .cms: STVTheme.accentWarm
             case .builtin: STVTheme.ok
             case .other: Color(red: 0.62, green: 0.48, blue: 0.95)
             }
@@ -737,7 +735,6 @@ struct HomeView: View {
             switch self {
             case .shortdrama: STVTheme.accentSoft
             case .video: Color(red: 0.35, green: 0.56, blue: 0.96).opacity(0.14)
-            case .cms: STVTheme.warmSoft
             case .builtin: STVTheme.okSoft
             case .other: Color(red: 0.62, green: 0.48, blue: 0.95).opacity(0.14)
             }
@@ -756,7 +753,6 @@ struct HomeView: View {
                 default: return .other
                 }
             }
-            if s.cmsKey != nil { return .cms }
             return .builtin
         }
     }
@@ -828,7 +824,7 @@ struct HomeView: View {
         let anyCollapsed = activeBuckets.contains { !expandedChannelBuckets.contains($0.rawValue) }
         let enabledFeatureCount = [
             gate.showChannelsTab, gate.showMangaTab, gate.showNovelTab,
-            gate.showMusicTab, gate.showTVBoxTab, gate.enableCMS,
+            gate.showMusicTab,
         ].filter { $0 }.count
         let multiSubBuiltins = visibleItems.filter { $0.subs.count > 1 && matches($0) }
 
@@ -1211,7 +1207,7 @@ struct HomeView: View {
                                     Text("功能频道与导航开关")
                                         .font(.system(size: 15, weight: .bold))
                                         .foregroundStyle(STVTheme.text)
-                                    Text("\(enabledFeatureCount)/6")
+                                    Text("\(enabledFeatureCount)/4")
                                         .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                                         .foregroundStyle(STVTheme.secondary)
                                         .padding(.horizontal, 7).padding(.vertical, 2)
@@ -1235,8 +1231,6 @@ struct HomeView: View {
                                     homeFeatureChip("漫画", on: gate.showMangaTab) { gate.setShowMangaTab(!gate.showMangaTab) }
                                     homeFeatureChip("底部小说", on: gate.showNovelTab) { gate.setShowNovelTab(!gate.showNovelTab) }
                                     homeFeatureChip("底部音乐", on: gate.showMusicTab) { gate.setShowMusicTab(!gate.showMusicTab) }
-                                    homeFeatureChip("底部 TVBox", on: gate.showTVBoxTab) { gate.setShowTVBoxTab(!gate.showTVBoxTab) }
-                                    homeFeatureChip("苹果 CMS", on: gate.enableCMS) { gate.setEnableCMS(!gate.enableCMS) }
                                 }
                                 .padding(12)
                             }
@@ -1399,7 +1393,7 @@ struct HomeView: View {
 
     private var onboardingSheet: some View {
         let features: [(icon: String, title: String, detail: String)] = [
-            ("puzzlepiece.extension", "零内置纯净空壳", "不内置任何第三方源，支持导入 .idjplugin 沙箱插件、订阅链接与苹果 CMS 采集站。"),
+            ("puzzlepiece.extension", "零内置纯净空壳", "不内置任何第三方源，支持导入 .idjplugin 沙箱插件与订阅链接。"),
             ("arrow.triangle.2.circlepath", "与 PC / 手机 100% 备份互通", "支持导出或导入 .idjbackup 备份与 WebDAV 双向同步，一键迁移片源、观看进度与音乐库。"),
             ("line.3.horizontal", "顶部频道拖动排序与收起", "点击首页右上角「频道」，按住右侧 ≡ 即可直接拖动顺序或隐藏不常用片源。"),
             ("slider.horizontal.3", "全局播放偏好与影音体验", "可在设置中固定默认倍速与弹幕外观，同时畅享漫画、小说与译梦聚合音乐。"),
@@ -1533,12 +1527,13 @@ struct HomeView: View {
 private struct HomeTabBarScrollBinder: UIViewControllerRepresentable {
     let bindToken: String
     let headerTravel: CGFloat
-    let onHeaderCollapse: (CGFloat) -> Void
+    let currentCollapse: CGFloat
+    let onHeaderCollapse: (CGFloat, Bool) -> Void
 
     func makeUIViewController(context: Context) -> BinderVC { BinderVC() }
 
     func updateUIViewController(_ vc: BinderVC, context: Context) {
-        vc.update(token: bindToken, headerTravel: headerTravel, onHeaderCollapse: onHeaderCollapse)
+        vc.update(token: bindToken, headerTravel: headerTravel, currentCollapse: currentCollapse, onHeaderCollapse: onHeaderCollapse)
     }
 
     static func dismantleUIViewController(_ vc: BinderVC, coordinator: ()) {
@@ -1572,10 +1567,12 @@ private struct HomeTabBarScrollBinder: UIViewControllerRepresentable {
 
         private var lastToken: String = ""
         private var headerTravel: CGFloat = 108
-        private var onHeaderCollapse: ((CGFloat) -> Void)?
+        private var currentCollapse: CGFloat = 0
+        private var onHeaderCollapse: ((CGFloat, Bool) -> Void)?
         private let collapseTracker = TopBarCollapseTracker()
         private var isDeactivated = false
         private var pendingItems: [DispatchWorkItem] = []
+        private var settleWorkItem: DispatchWorkItem?
         private weak var boundScrollView: UIScrollView?
         private var detachProbe: ScrollViewDetachProbe?
         private var hiddenObservation: NSKeyValueObservation?
@@ -1592,6 +1589,14 @@ private struct HomeTabBarScrollBinder: UIViewControllerRepresentable {
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             guard !isDeactivated else { return }
+            // Native TabBar always returns expanded on viewDidAppear (e.g. popping back from Detail/Search
+            // or switching back from another tab): expand the top header in lockstep.
+            if currentCollapse > 0.001 || collapseTracker.progress > 0.001 {
+                collapseTracker.sync(progress: 0)
+                DispatchQueue.main.async { [weak self] in
+                    self?.onHeaderCollapse?(0, true)
+                }
+            }
             scheduleBind(force: true)
         }
 
@@ -1608,15 +1613,19 @@ private struct HomeTabBarScrollBinder: UIViewControllerRepresentable {
             }
         }
 
-        func update(token: String, headerTravel: CGFloat, onHeaderCollapse: @escaping (CGFloat) -> Void) {
+        func update(token: String, headerTravel: CGFloat, currentCollapse: CGFloat, onHeaderCollapse: @escaping (CGFloat, Bool) -> Void) {
             isDeactivated = false
             self.headerTravel = max(headerTravel, 64)
+            self.currentCollapse = min(max(currentCollapse, 0), 1)
             self.onHeaderCollapse = onHeaderCollapse
+            if abs(self.currentCollapse - collapseTracker.progress) > 0.02 {
+                collapseTracker.sync(progress: self.currentCollapse)
+            }
             let changed = token != lastToken
             lastToken = token
             if changed {
                 collapseTracker.reset()
-                DispatchQueue.main.async { onHeaderCollapse(0) }
+                DispatchQueue.main.async { onHeaderCollapse(0, true) }
             }
             if changed || !isCurrentBindingValid() {
                 scheduleBind(force: true)
@@ -1637,6 +1646,21 @@ private struct HomeTabBarScrollBinder: UIViewControllerRepresentable {
         private func cancelPending() {
             pendingItems.forEach { $0.cancel() }
             pendingItems.removeAll()
+            settleWorkItem?.cancel()
+            settleWorkItem = nil
+        }
+
+        private func scheduleSettle(for sv: UIScrollView) {
+            settleWorkItem?.cancel()
+            let item = DispatchWorkItem { [weak self, weak sv] in
+                guard let self, !self.isDeactivated, let sv else { return }
+                let active = sv.isTracking || sv.isDragging || sv.isDecelerating
+                if let update = self.collapseTracker.settleIfNeeded(isUserInteracting: active) {
+                    self.onHeaderCollapse?(update.progress, update.animated)
+                }
+            }
+            settleWorkItem = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: item)
         }
 
         private func detachFromCurrentScrollView() {
@@ -1770,12 +1794,28 @@ private struct HomeTabBarScrollBinder: UIViewControllerRepresentable {
                 }
             }
 
-            collapseTracker.reset()
+            let y = sv.contentOffset.y + sv.adjustedContentInset.top
+            if y <= 12 {
+                collapseTracker.sync(progress: 0)
+                if currentCollapse > 0.001 {
+                    DispatchQueue.main.async { [weak self] in
+                        self?.onHeaderCollapse?(0, true)
+                    }
+                }
+            } else {
+                collapseTracker.sync(progress: currentCollapse)
+            }
             offsetObservation = sv.observe(\.contentOffset, options: [.new]) { [weak self] scrollView, _ in
                 guard let self, !self.isDeactivated else { return }
-                if let next = self.collapseTracker.handleScroll(scrollView, travel: self.headerTravel) {
-                    DispatchQueue.main.async { [weak self] in
-                        self?.onHeaderCollapse?(next)
+                if let update = self.collapseTracker.handleScroll(scrollView, travel: self.headerTravel) {
+                    DispatchQueue.main.async { [weak self, weak scrollView] in
+                        guard let self else { return }
+                        self.onHeaderCollapse?(update.progress, update.animated)
+                        if let scrollView, update.progress > 0.01, update.progress < 0.99 {
+                            self.scheduleSettle(for: scrollView)
+                        } else {
+                            self.settleWorkItem?.cancel()
+                        }
                     }
                 }
             }

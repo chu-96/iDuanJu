@@ -5,9 +5,10 @@ on:
     branches: [main]
     paths:
       - 'android/**'
+      - 'shared/tvbox/**'
       - '.github/workflows/build-dual-android.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     name: Android APK (dual)
@@ -38,3 +39,12 @@ jobs:
           name: iduanju-dual-apk
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+      - name: Publish APK to Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
+          cp "$apk" iduanju-dual.apk
+          gh release delete dual-apk --yes --cleanup-tag || true
+          gh release create dual-apk iduanju-dual.apk --title "i短剧双开版" --notes "双开版 APK，可与原版并存安装。构建提交 ${GITHUB_SHA}"

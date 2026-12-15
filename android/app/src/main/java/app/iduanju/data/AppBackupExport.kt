@@ -3,8 +3,6 @@ package app.iduanju.data
 import android.content.Context
 import android.util.Base64
 import app.iduanju.IdjApp
-import app.iduanju.core.cms.CMSCategory
-import app.iduanju.core.cms.CMSSite
 import app.iduanju.core.hls.HLSAdFilter
 import app.iduanju.core.manga.MangaItem
 import app.iduanju.core.novel.LegadoCookies
@@ -273,8 +271,6 @@ private fun AppBackup.buildPortable(ctx: Context, app: IdjApp): JSONObject {
     out.put("searchHistory", JSONArray(app.library.searchHistory.toList()))
     out.put("searchHistoryMeta", app.library.searchHistoryMeta().toJSON())
 
-    // MacCMS sites
-    out.put("cmsSites", JSONArray(app.cms.sites.map { it.toJSON() }))
 
     // Plugin subscriptions
     out.put("pluginSubscriptions", JSONArray(app.plugins.subscriptions.map { it.toJSON() }))
@@ -571,10 +567,9 @@ private fun AppBackup.buildPortable(ctx: Context, app: IdjApp): JSONObject {
         put("showNovelTab", st.showNovelTab)
         put("showMusicTab", st.showMusicTab)
         put("showTVBoxTab", st.showTVBoxTab)
-        put("enableCMS", st.enableCMS)
     })
 
-    out.put("adultUnlocked", app.cms.adultUnlocked)
+    out.put("adultUnlocked", app.settings.adultUnlocked)
     out.put("adStripEnabled", app.settings.adStripEnabled)
     return out
 }

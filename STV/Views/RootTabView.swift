@@ -14,6 +14,13 @@ enum RootTabNavVisibility {
     }
 }
 
+extension Notification.Name {
+    /// Posted whenever the native bottom Dock / TabBar expands (scroll-to-top, tap minimized Dock,
+    /// bottom accessory expanding, returning to root, or dismissing full-screen audio player)
+    /// so collapsible top headers stay in lockstep with the bottom bar.
+    static let stvDockDidExpand = Notification.Name("stv.dock.didExpand")
+}
+
 private struct RootTabActiveKey: EnvironmentKey { static let defaultValue = true }
 extension EnvironmentValues {
     var rootTabActive: Bool {
@@ -50,20 +57,16 @@ struct RootTabView: View {
     @State private var musicDragProgress: CGFloat = 0
     @Namespace private var musicPlayerNS
 
-    static let tvboxTabId = 1
     static let musicTabId = 3
     static let profileTabId = 4
     static let searchTabId = 5
     static let novelTabId = 6
 
-    static func visibleItems(showTVBox: Bool = false, showMusic: Bool, showNovel: Bool = true) -> [TabItem] {
+    static func visibleItems(showMusic: Bool, showNovel: Bool = true) -> [TabItem] {
         var list: [TabItem] = [
             TabItem(id: 0, title: "首页", symbol: "house.fill"),
+            TabItem(id: 2, title: "找剧", symbol: "square.grid.2x2.fill"),
         ]
-        if showTVBox {
-            list.append(TabItem(id: tvboxTabId, title: "TVBox", symbol: "tv.fill"))
-        }
-        list.append(TabItem(id: 2, title: "找剧", symbol: "square.grid.2x2.fill"))
         if showMusic {
             list.append(TabItem(id: musicTabId, title: "音乐", symbol: "music.note"))
         }
@@ -93,7 +96,7 @@ struct RootTabView: View {
     var body: some View {
         GeometryReader { geo in
             let metrics = LayoutMetrics(width: geo.size.width, height: geo.size.height)
-            let navItems = Self.visibleItems(showTVBox: gate.showTVBoxTab, showMusic: gate.showMusicTab, showNovel: gate.showNovelTab)
+            let navItems = Self.visibleItems(showMusic: gate.showMusicTab, showNovel: gate.showNovelTab)
             let useNativeLiquidTabBar: Bool = {
                 #if compiler(>=6.2)
                 if #available(iOS 26.0, *) {
@@ -186,16 +189,17 @@ struct RootTabView: View {
                         mountedTabs.insert(next)
                     }
                     .compatOnChange(of: musicPlayer.showFullPlayer) { open in
-                        if open { musicDragProgress = 0 }
+                        if open {
+                            musicDragProgress = 0
+                        } else {
+                            NotificationCenter.default.post(name: .stvDockDidExpand, object: nil)
+                        }
                     }
                     .compatOnChange(of: gate.showMusicTab) { on in
                         if !on && tab == Self.musicTabId { tab = 0 }
                     }
                     .compatOnChange(of: gate.showNovelTab) { on in
                         if !on && tab == Self.novelTabId { tab = 0 }
-                    }
-                    .compatOnChange(of: gate.showTVBoxTab) { on in
-                        if !on && tab == Self.tvboxTabId { tab = 0 }
                     }
                     .compatOnChange(of: colorScheme) { _ in
                         StatusBarGate.shared.refreshAppearance()
@@ -275,6 +279,7 @@ struct RootTabView: View {
     }
 
     private func triggerDockExpand() {
+        NotificationCenter.default.post(name: .stvDockDidExpand, object: nil)
         forceExpandDockTask?.cancel()
         if !forceExpandDock { forceExpandDock = true }
         forceExpandDockTask = Task { @MainActor in
@@ -301,9 +306,6 @@ struct RootTabView: View {
         ZStack {
             let railInset: CGFloat = metrics.useRail ? metrics.railWidth : 0
             tabSlot(0, reserveBottomBar: !metrics.useRail, leadingRail: railInset) { HomeView() }
-            if gate.showTVBoxTab {
-                tabSlot(Self.tvboxTabId, reserveBottomBar: !metrics.useRail, leadingRail: railInset) { TVBoxHubView() }
-            }
             tabSlot(2, reserveBottomBar: !metrics.useRail, leadingRail: railInset) { CategoryView() }
             if gate.showMusicTab {
                 tabSlot(Self.musicTabId, reserveBottomBar: !metrics.useRail, leadingRail: railInset) { MusicHomeView(isRootTab: true) }
@@ -337,7 +339,7 @@ struct RootTabView: View {
         TabView(selection: selectionBinding) {
             ForEach(navItems) { item in
                 Tab(item.title, systemImage: item.symbol, value: item.id) {
-                    nativeTabStack(item.id)
+                    nativeTabStack(item.id, hasAccessory: hasAccessory)
                 }
             }
         }
@@ -352,7 +354,7 @@ struct RootTabView: View {
 
     @available(iOS 26.0, *)
     @ViewBuilder
-    private func nativeTabStack(_ idx: Int) -> some View {
+    private func nativeTabStack(_ idx: Int, hasAccessory: Bool) -> some View {
         let active = tab == idx
         Stack(
             path: $paths[idx],
@@ -372,6 +374,7 @@ struct RootTabView: View {
         }
         .environment(\.rootTabActive, active)
         .environment(\.usesNativeLiquidTabBar, true)
+        .environment(\.nativeTabBottomAccessoryActive, hasAccessory)
     }
 
     @available(iOS 26.0, *)
@@ -379,7 +382,6 @@ struct RootTabView: View {
     private func nativeTabRootContent(_ idx: Int) -> some View {
         switch idx {
         case 0: HomeView()
-        case Self.tvboxTabId: TVBoxHubView()
         case 2: CategoryView()
         case Self.musicTabId: MusicHomeView(isRootTab: true)
         case Self.novelTabId: NovelHomeView(embedded: false)
@@ -440,11 +442,28 @@ private struct NativeLiquidTabAccessoryModifier: ViewModifier {
 
     @ViewBuilder
     private var accessoryContent: some View {
-        if showNovelMini {
-            NovelAudioMiniPlayerBar(embeddedInTabAccessory: true)
-        } else {
-            MusicMiniPlayerBar(playerNS: musicPlayerNS, embeddedInTabAccessory: true)
+        TabAccessoryPlacementMonitor {
+            if showNovelMini {
+                NovelAudioMiniPlayerBar(embeddedInTabAccessory: true)
+            } else {
+                MusicMiniPlayerBar(playerNS: musicPlayerNS, embeddedInTabAccessory: true)
+            }
         }
+    }
+}
+
+@available(iOS 26.0, *)
+private struct TabAccessoryPlacementMonitor<Content: View>: View {
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .compatOnChange(of: placement) { next in
+                if next == .expanded {
+                    NotificationCenter.default.post(name: .stvDockDidExpand, object: nil)
+                }
+            }
     }
 }
 #endif
@@ -558,6 +577,8 @@ private struct NavRootLifecycleObserver: UIViewControllerRepresentable {
         private var fgObserver: NSObjectProtocol?
         private weak var attachedHostView: UIView?
         private var scrollTouchProbe: UIPanGestureRecognizer?
+        private weak var attachedTabBar: UITabBar?
+        private var tabBarTapProbe: UITapGestureRecognizer?
         private weak var trackedDockScrollView: UIScrollView?
         private var dockOffsetObs: NSKeyValueObservation?
         private var didScrollAwayFromTop = false
@@ -585,7 +606,20 @@ private struct NavRootLifecycleObserver: UIViewControllerRepresentable {
         }
 
         private func installTouchProbeIfNeeded() {
-            guard #available(iOS 26.0, *), tabBarController != nil else { return }
+            guard #available(iOS 26.0, *), let tbc = tabBarController else { return }
+            if attachedTabBar !== tbc.tabBar || tabBarTapProbe == nil {
+                if let oldBar = attachedTabBar, let oldTap = tabBarTapProbe {
+                    oldBar.removeGestureRecognizer(oldTap)
+                }
+                let tap = UITapGestureRecognizer(target: self, action: #selector(handleTabBarTapProbe(_:)))
+                tap.cancelsTouchesInView = false
+                tap.delaysTouchesBegan = false
+                tap.delaysTouchesEnded = false
+                tap.delegate = self
+                tbc.tabBar.addGestureRecognizer(tap)
+                attachedTabBar = tbc.tabBar
+                tabBarTapProbe = tap
+            }
             guard let hostView = rootHostVC()?.view else { return }
             if attachedHostView === hostView, scrollTouchProbe != nil { return }
             if let oldView = attachedHostView, let oldProbe = scrollTouchProbe {
@@ -599,6 +633,11 @@ private struct NavRootLifecycleObserver: UIViewControllerRepresentable {
             hostView.addGestureRecognizer(pan)
             attachedHostView = hostView
             scrollTouchProbe = pan
+        }
+
+        @objc private func handleTabBarTapProbe(_ tap: UITapGestureRecognizer) {
+            guard wasActive, tap.state == .ended else { return }
+            NotificationCenter.default.post(name: .stvDockDidExpand, object: nil)
         }
 
         func gestureRecognizer(
@@ -781,6 +820,9 @@ private struct NavRootLifecycleObserver: UIViewControllerRepresentable {
             if let oldView = attachedHostView, let oldProbe = scrollTouchProbe {
                 oldView.removeGestureRecognizer(oldProbe)
             }
+            if let oldBar = attachedTabBar, let oldTap = tabBarTapProbe {
+                oldBar.removeGestureRecognizer(oldTap)
+            }
         }
 
         private func applyNativeTabBarHidden(_ hidden: Bool, animated: Bool) {
@@ -832,6 +874,9 @@ private struct NavRootLifecycleObserver: UIViewControllerRepresentable {
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
+            if (navigationController?.viewControllers.count ?? 1) <= 1 {
+                NotificationCenter.default.post(name: .stvDockDidExpand, object: nil)
+            }
             DispatchQueue.main.async { [weak self] in
                 self?.syncDepth(allowHeal: true)
             }

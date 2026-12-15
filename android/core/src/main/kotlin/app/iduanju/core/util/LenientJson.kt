@@ -1,12 +1,11 @@
-package app.iduanju.core.tvbox
+package app.iduanju.core.util
 
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * JSON as TVBox configs are really written: `//`, `/* */` and `#` comments, single quotes, bare keys and values, trailing or
- * missing commas, raw line breaks inside strings, a BOM, unknown escapes. Produces org.json values (JSONObject / JSONArray /
- * String / Number / Boolean / JSONObject.NULL).
+ * Lenient JSON parser supporting `//`, `/* */` and `#` comments, single quotes, bare keys and values, trailing or
+ * missing commas, raw line breaks inside strings, a BOM, and unknown escapes.
  */
 object LenientJson {
     class Malformed(message: String) : Exception(message)
@@ -35,7 +34,7 @@ object LenientJson {
             while (i < s.length) {
                 val c = s[i]
                 when {
-                    c <= ' ' || c == '﻿' || c == ' ' || c == '​' -> i++
+                    c <= ' ' || c == '\uFEFF' || c == '\u00A0' || c == '\u200B' -> i++
                     c == '#' -> line()
                     c == '/' && i + 1 < s.length && s[i + 1] == '/' -> line()
                     c == '/' && i + 1 < s.length && s[i + 1] == '*' -> { val e = s.indexOf("*/", i + 2); i = if (e < 0) s.length else e + 2 }
@@ -159,7 +158,6 @@ object LenientJson {
                         '\n' -> {}
                         '\r' -> if (i < s.length && s[i] == '\n') i++
                         '"', '\'', '\\', '/', '`' -> sb.append(e)
-                        // unknown escape: keep both characters (regex rules are often written with a single backslash)
                         else -> sb.append('\\').append(e)
                     }
                 }

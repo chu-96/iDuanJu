@@ -558,7 +558,7 @@ class TVBoxStore(private val ctx: Context) {
     private fun gate(sid: String) {
         val v = TVBoxId.parseVod(sid) ?: return
         val site = engine.site(v.uid)?.site ?: return
-        if (site.adult && !app.iduanju.IdjApp.instance.cms.adultUnlocked) throw ProviderException.unsupported("成人站点已隐藏")
+        if (site.adult && !app.iduanju.IdjApp.instance.settings.adultUnlocked) throw ProviderException.unsupported("成人站点已隐藏")
     }
 
     /** `tvb:` / `tvl:` detail for [app.iduanju.data.Catalog]. */

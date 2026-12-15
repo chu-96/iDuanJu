@@ -48,16 +48,16 @@ import androidx.compose.ui.platform.LocalContext
 
 private const val ASIDE_WIDTH_DP = 240
 private const val VERSION_PREFIX = "v"
-private val KIND_ORDER = listOf("短剧", "长视频", "采集站", "小说", "漫画", "音乐")
+private val KIND_ORDER = listOf("短剧", "长视频", "小说", "漫画", "音乐")
 
-private val KIND_ICONS = mapOf("短剧" to TvIcon.Bolt, "长视频" to TvIcon.Movie, "采集站" to TvIcon.Dns, "video" to TvIcon.Movie, "shortdrama" to TvIcon.Bolt, "novel" to TvIcon.File, "comic" to TvIcon.File, "music" to TvIcon.Play)
+private val KIND_ICONS = mapOf("短剧" to TvIcon.Bolt, "长视频" to TvIcon.Movie, "video" to TvIcon.Movie, "shortdrama" to TvIcon.Bolt, "novel" to TvIcon.File, "comic" to TvIcon.File, "music" to TvIcon.Play)
 
 /** 片源管理（原型 sources.js）：健康概览、按类型分组的开关（整组全开 / 全停）、从网址添加、播放设置。 */
 @Composable
 fun TvSourcesScreen() {
     val app = IdjApp.instance
     val store = app.plugins
-    val adult = app.cms.adultUnlocked
+    val adult = app.settings.adultUnlocked
     val plugins = store.plugins.filter { adult || !it.adult }
     val subscriptions = store.subscriptions.toList()
     val adultPluginCount = store.plugins.count { it.adult }
@@ -186,7 +186,7 @@ private fun openSubscriptionPicker(
     toast: app.iduanju.ui.tv.focus.TvToast,
 ) {
     val store = IdjApp.instance.plugins
-    val adultUnlocked = IdjApp.instance.cms.adultUnlocked
+    val adultUnlocked = IdjApp.instance.settings.adultUnlocked
     val installedIds = store.plugins.associateBy { it.id }
     val visibleEntries = sub.plugins.filter { it.adult != true || adultUnlocked }
     val videoEntries = visibleEntries.filter { it.type == null || it.type == "shortdrama" || it.type == "video" }
@@ -348,7 +348,7 @@ private fun AdultSection(
     host: app.iduanju.ui.tv.components.TvOverlayHost,
     toast: app.iduanju.ui.tv.focus.TvToast,
 ) {
-    val cms = IdjApp.instance.cms
+    val settings = IdjApp.instance.settings
     val detailHint = buildList {
         if (adultPluginCount > 0) add("已装 $adultPluginCount 个")
         if (adultSubCount > 0) add("订阅含 $adultSubCount 个")
@@ -356,7 +356,7 @@ private fun AdultSection(
     val subtitle = if (adult) {
         "已开启显示" + (if (detailHint.isNotEmpty()) "（$detailHint）" else "") + " · 按 OK 立即隐藏"
     } else {
-        "成人插件 / 采集站 / 订阅条目 · 仅限年满 18 周岁" + (if (detailHint.isNotEmpty()) "（$detailHint）" else "")
+        "成人插件 / 订阅条目 · 仅限年满 18 周岁" + (if (detailHint.isNotEmpty()) "（$detailHint）" else "")
     }
     Column {
         TvGroupHeader("成人内容（默认隐藏）")
@@ -366,7 +366,7 @@ private fun AdultSection(
                 title = "显示成人片源",
                 onClick = {
                     if (adult) {
-                        cms.adultUnlocked = false
+                        settings.adultUnlocked = false
                         toast.show("已隐藏成人片源")
                     } else {
                         host.confirm(
@@ -374,7 +374,7 @@ private fun AdultSection(
                             message = "请确认你已年满 18 周岁。开启后将显示已安装与订阅中的 18+ 片源，随时可在此关闭。",
                             confirmLabel = "确认已满 18 岁",
                         ) {
-                            cms.adultUnlocked = true
+                            settings.adultUnlocked = true
                             toast.show("已开启成人片源")
                         }
                     }

@@ -28,13 +28,18 @@ class SettingsStore(ctx: Context) {
         private set
     var showTVBoxTab by mutableStateOf(sp.getBoolean("stv.home.showTVBox", false))
         private set
-    var enableCMS by mutableStateOf(sp.getBoolean("stv.sources.enableCMS", false))
-        private set
     /** Default OFF: prevents untrusted TVBox spider JARs from executing native code or writing .so files unless opted in. */
     var allowTVBoxJar by mutableStateOf(sp.getBoolean("stv.tvbox.allowJar", false))
         private set
     /** Default ON: blocks TVBox JAR archives that bundle native .so / ELF binaries. */
     var blockTVBoxJarSo by mutableStateOf(sp.getBoolean("stv.tvbox.blockJarSo", true))
+        private set
+    private val adultState = mutableStateOf(sp.getBoolean("gate.adult", false))
+    /** Compose state so home / search / 频道 / 漫画 re-filter as soon as the gate changes in 我的. */
+    var adultUnlocked: Boolean
+        get() = adultState.value
+        set(v) { adultState.value = v; sp.edit().putBoolean("gate.adult", v).apply() }
+    var liveFavoriteChannels by mutableStateOf<Set<String>>(readStringList(KEY_LIVE_FAVORITES).toSet())
         private set
     var homeOrder by mutableStateOf<List<String>>(readStringList(KEY_HOME_ORDER))
         private set
@@ -54,9 +59,15 @@ class SettingsStore(ctx: Context) {
     fun updateShowNovelTab(on: Boolean) { showNovelTab = on; sp.edit().putBoolean("stv.home.showNovel", on).apply() }
     fun updateShowMusicTab(on: Boolean) { showMusicTab = on; sp.edit().putBoolean("stv.home.showMusic", on).apply() }
     fun updateShowTVBoxTab(on: Boolean) { showTVBoxTab = on; sp.edit().putBoolean("stv.home.showTVBox", on).apply() }
-    fun updateEnableCMS(on: Boolean) { enableCMS = on; sp.edit().putBoolean("stv.sources.enableCMS", on).apply() }
     fun updateAllowTVBoxJar(on: Boolean) { allowTVBoxJar = on; sp.edit().putBoolean("stv.tvbox.allowJar", on).apply() }
     fun updateBlockTVBoxJarSo(on: Boolean) { blockTVBoxJarSo = on; sp.edit().putBoolean("stv.tvbox.blockJarSo", on).apply() }
+    fun isLiveFavorite(name: String): Boolean = name.isNotEmpty() && name in liveFavoriteChannels
+    fun toggleLiveFavorite(name: String) {
+        if (name.isEmpty()) return
+        val next = if (name in liveFavoriteChannels) liveFavoriteChannels - name else liveFavoriteChannels + name
+        liveFavoriteChannels = next
+        writeStringList(KEY_LIVE_FAVORITES, next.sorted())
+    }
 
     fun isHiddenOnHome(key: String): Boolean = key != "hongguo" && key in homeHidden
 
@@ -123,9 +134,10 @@ class SettingsStore(ctx: Context) {
         showNovelTab = sp.getBoolean("stv.home.showNovel", true)
         showMusicTab = sp.getBoolean("stv.home.showMusic", true)
         showTVBoxTab = sp.getBoolean("stv.home.showTVBox", false)
-        enableCMS = sp.getBoolean("stv.sources.enableCMS", false)
         allowTVBoxJar = sp.getBoolean("stv.tvbox.allowJar", false)
         blockTVBoxJarSo = sp.getBoolean("stv.tvbox.blockJarSo", true)
+        adultState.value = sp.getBoolean("gate.adult", false)
+        liveFavoriteChannels = readStringList(KEY_LIVE_FAVORITES).toSet()
         homeOrder = readStringList(KEY_HOME_ORDER)
         homeHidden = readStringList(KEY_HOME_HIDDEN).toSet() - "hongguo"
         homeFolders = readFolders()
@@ -366,15 +378,15 @@ class SettingsStore(ctx: Context) {
         private const val KEY_HOME_FOLDERS = "stv.home.folders"
         private const val KEY_HOME_ALIASES = "stv.home.sourceAliases"
         private const val KEY_PINNED_SEARCH = "stv.search.pinnedSources"
+        private const val KEY_LIVE_FAVORITES = "stv.live.favChannels"
 
         fun normalizeHomeKey(raw: String): String {
             val t = raw.trim()
             if (t.startsWith("folder:")) return t
             if (t.startsWith("site:")) return t.removePrefix("site:")
             if (t.startsWith("builtin:")) return t.removePrefix("builtin:")
-            if (t.startsWith("plugin:") || t.startsWith("cms:")) return t
+            if (t.startsWith("plugin:")) return t
             if (t in setOf("hongguo", "channels", "manga", "novel", "music")) return t
-            if (t.startsWith("cms_")) return "cms:$t"
             return "plugin:$t"
         }
     }

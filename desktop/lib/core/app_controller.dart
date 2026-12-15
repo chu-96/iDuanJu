@@ -24,7 +24,7 @@ part 'controller/app_controller_comic_music.dart';
 part 'controller/app_controller_plugins.dart';
 part 'controller/app_controller_telegram.dart';
 
-enum NavTab { home, discover, player, tvbox, comic, novel, music, telegram, plugins }
+enum NavTab { home, discover, player, comic, novel, music, telegram, plugins }
 
 class PendingDomainAuthRequest {
   final String pluginId;
@@ -70,6 +70,8 @@ class AppController extends ChangeNotifier {
   MediaDetail? inspectingDetail;
   bool loadingDetail = false;
   String? detailError;
+  bool loadingDetailMore = false;
+  String? detailMoreError;
   ActorProfileResult? inspectingActor;
   bool loadingActor = false;
   String? actorError;
@@ -78,8 +80,6 @@ class AppController extends ChangeNotifier {
   List<InstalledPlugin> plugins = [];
   List<PluginSubscription> subscriptions = [];
   List<MusicPluginConfig> musicPlugins = [];
-  List<MacCmsSite> maccmsSites = [];
-  List<LivePlaylistSource> liveSources = [];
   List<WatchProgress> history = [];
   List<FavoriteMedia> favorites = [];
   List<MusicTrack> musicFavorites = [];
@@ -227,7 +227,7 @@ class AppController extends ChangeNotifier {
   List<AppReleaseInfo> releaseList = const [];
   bool isInstalledWindows = false;
   String? installingReleaseTag;
-  String get appVersion => (core?.appVersion.isNotEmpty ?? false) ? core!.appVersion : '1.0.33';
+  String get appVersion => (core?.appVersion.isNotEmpty ?? false) ? core!.appVersion : '1.0.34';
   final Map<String, Future<bool>> _inflightDomainAuth = {};
   final Map<String, DateTime> _deniedDomainAuthUntil = {};
   Future<void> _domainDialogSerial = Future.value();
@@ -249,9 +249,6 @@ class AppController extends ChangeNotifier {
   final Map<String, List<ComicImageItem>> _comicChapterCache = {};
   final Set<String> _prefetchingComicChapters = {};
   final Set<String> _prefetchedComicImageUrls = {};
-
-  // TVBox Immersive Theater state
-  bool tvImmersive = false;
 
   // Yimeng Music (`media_kit` audio engine + Unified 5-source Music Hub)
   late final Player musicPlayer;
@@ -1005,7 +1002,7 @@ class AppController extends ChangeNotifier {
       await _configureMpvProperties(useHardware: settings.hardwareDecode);
       await _applyMusicEqPreset(settings.musicEqPreset);
       if (!settings.onboardingCompleted) {
-        if (plugins.isNotEmpty || maccmsSites.isNotEmpty || musicPlugins.isNotEmpty) {
+        if (plugins.isNotEmpty || musicPlugins.isNotEmpty) {
           // Existing users who already configured sources skip first-launch guide silently
           unawaited(updateSettings(settings.copyWith(onboardingCompleted: true)));
         } else {

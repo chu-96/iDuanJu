@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub const APP_VERSION: &str = "1.0.33";
+pub const APP_VERSION: &str = "1.0.34";
 pub const PLUGIN_COMPAT_VERSION: &str = "1.6.50";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -184,8 +184,6 @@ pub struct PluginSubscription {
     pub name: String,
     pub updated_at_ms: i64,
     pub plugin_count: usize,
-    #[serde(default)]
-    pub cms_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -391,6 +389,10 @@ pub struct DetailBlock {
     pub caption: Option<String>,
 }
 
+fn default_nested_next_page() -> i32 {
+    2
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaDetail {
@@ -433,6 +435,14 @@ pub struct MediaDetail {
     pub blocks: Vec<DetailBlock>,
     #[serde(default)]
     pub nested_items: Vec<MediaItem>,
+    #[serde(default)]
+    pub nested_has_more: bool,
+    #[serde(default)]
+    pub nested_total: usize,
+    #[serde(default = "default_nested_next_page")]
+    pub nested_next_page: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nested_next_cursor: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unauthorized_media_domains: Vec<String>,
 }
@@ -927,45 +937,6 @@ pub struct LyricsResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MacCmsSite {
-    pub key: String,
-    pub name: String,
-    pub api: String,
-    #[serde(default)]
-    pub adult: bool,
-    pub enabled: bool,
-    #[serde(default)]
-    pub origin: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TvChannel {
-    pub id: String,
-    pub group: String,
-    pub name: String,
-    pub url: String,
-    #[serde(default)]
-    pub logo: Option<String>,
-    #[serde(default)]
-    pub epg_id: Option<String>,
-    #[serde(default)]
-    pub latency_ms: Option<u64>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LivePlaylistSource {
-    pub id: String,
-    pub name: String,
-    #[serde(default)]
-    pub url: Option<String>,
-    pub channels: Vec<TvChannel>,
-    pub updated_at_ms: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct WatchProgress {
     pub sid: String,
     pub plugin_id: String,
@@ -1032,10 +1003,6 @@ fn default_folder_icon() -> String {
 pub struct AppSettings {
     #[serde(default = "default_true")]
     pub dark_mode: bool,
-    #[serde(default)]
-    pub enable_tvbox: bool,
-    #[serde(default)]
-    pub enable_maccms: bool,
     #[serde(default = "default_true")]
     pub enable_telegram: bool,
     #[serde(default)]
@@ -1175,8 +1142,6 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             dark_mode: true,
-            enable_tvbox: false,
-            enable_maccms: false,
             enable_telegram: true,
             show_adult: false,
             cas_sharpen: default_cas(),

@@ -2,7 +2,7 @@
 
 use super::base::{load_base, sync_target};
 use super::flow::run_webdav_sync;
-use super::test_support::{cms, phone_archive, temp_store, TempStore, SERIAL};
+use super::test_support::{phone_archive, sub, temp_store, TempStore, SERIAL};
 use super::v2_blob::inflate_verified;
 use super::v2_fake_dav::{self, Shared};
 use super::v2_manifest::Manifest;
@@ -64,7 +64,9 @@ async fn first_sync_uploads_six_segments_without_touching_v1() {
     let (dav, url) = server().await;
     let cfg = config(&url);
     let store = store_of(&t);
-    store.write().state.maccms_sites = vec![cms("a", "A")];
+    let a = sub("a", "A");
+    let a_url = a.url.clone();
+    store.write().state.subscriptions = vec![a];
 
     run_webdav_sync(&store, &cfg).await.expect("首次同步");
 
@@ -95,9 +97,12 @@ async fn first_sync_uploads_six_segments_without_touching_v1() {
         unique.len(),
         "每段一个内容寻址 blob（空段共享同一 blob）"
     );
-    assert_eq!(segment_json(&dav, "portable")["cmsSites"][0]["key"], json!("a"));
+    assert_eq!(
+        segment_json(&dav, "portable")["pluginSubscriptions"][0]["url"],
+        json!(a_url)
+    );
     let base = load_base(&t.store.data_dir, &sync_target(&cfg)).expect("上传成功后写基线");
-    assert!(base.collections["cmsSites"].contains_key("a"));
+    assert!(base.collections["pluginSubscriptions"].contains_key(&a_url));
     assert!(
         load_base(&t.store.data_dir, "other|target|u").is_none(),
         "target 不一致视为没有基线"
@@ -112,7 +117,7 @@ async fn unchanged_round_issues_no_put_at_all() {
     let (dav, url) = server().await;
     let cfg = config(&url);
     let store = store_of(&t);
-    store.write().state.maccms_sites = vec![cms("a", "A")];
+    store.write().state.subscriptions = vec![sub("a", "A")];
     run_webdav_sync(&store, &cfg).await.expect("首次同步");
     let puts_before = dav.lock().puts.len();
     let version_before = manifest_of(&dav);
@@ -137,12 +142,12 @@ async fn only_changed_segment_is_uploaded() {
     let (dav, url) = server().await;
     let cfg = config(&url);
     let store = store_of(&t);
-    store.write().state.maccms_sites = vec![cms("a", "A")];
+    store.write().state.subscriptions = vec![sub("a", "A")];
     run_webdav_sync(&store, &cfg).await.expect("首次同步");
     let before = manifest_of(&dav);
     dav.lock().puts.clear();
 
-    store.write().state.maccms_sites = vec![cms("a", "A"), cms("b", "B")];
+    store.write().state.subscriptions = vec![sub("a", "A"), sub("b", "B")];
     run_webdav_sync(&store, &cfg).await.expect("增量同步");
 
     let dav_guard = dav.lock();
@@ -170,7 +175,7 @@ async fn only_missing_segment_is_downloaded() {
     let (dav, url) = server().await;
     let cfg = config(&url);
     let store = store_of(&t);
-    store.write().state.maccms_sites = vec![cms("a", "A")];
+    store.write().state.subscriptions = vec![sub("a", "A")];
     run_webdav_sync(&store, &cfg).await.expect("首次同步");
     let manifest = manifest_of(&dav);
     let sha = manifest.sha_of("legado").expect("legado 段").to_string();
@@ -205,7 +210,7 @@ async fn reads_v1_archive_then_writes_v2() {
     let (dav, url) = server().await;
     let cfg = config(&url);
     let archive = phone_archive(json!({
-        "cmsSites": [{ "key": "c1", "name": "C1", "api": "https://c1.example.com/api.php/provide/vod" }]
+        "pluginSubscriptions": [{ "url": "https://s1.example.com/sub.json", "name": "S1" }]
     }));
     let v1_bytes = encode_idjbackup(&archive).expect("生成 v1 归档");
     dav.lock().seed(V1_KEY, v1_bytes.clone());
@@ -219,9 +224,9 @@ async fn reads_v1_archive_then_writes_v2() {
         store
             .read()
             .state
-            .maccms_sites
+            .subscriptions
             .iter()
-            .any(|site| site.key == "c1"),
+            .any(|s| s.url == "https://s1.example.com/sub.json"),
         "v1 内容要合入本机"
     );
 }
@@ -261,8 +266,9 @@ async fn corrupt_manifest_fails_without_v1_fallback() {
     let t = temp_store("v2_broken");
     let (dav, url) = server().await;
     let cfg = config(&url);
-    let archive =
-        phone_archive(json!({ "cmsSites": [{ "key": "c9", "name": "C9", "api": "https://c9/api" }] }));
+    let archive = phone_archive(
+        json!({ "pluginSubscriptions": [{ "url": "https://s9.example.com/sub.json", "name": "S9" }] }),
+    );
     dav.lock()
         .seed(V1_KEY, encode_idjbackup(&archive).expect("生成 v1 归档"));
     dav.lock().seed(MANIFEST_KEY, b"{broken".to_vec());
@@ -277,27 +283,23 @@ async fn corrupt_manifest_fails_without_v1_fallback() {
         "损坏 manifest 不得回退 v1：{error}"
     );
     assert!(dav.lock().puts.is_empty(), "报错时不写任何东西");
-    assert!(store.read().state.maccms_sites.is_empty(), "不得恢复半份归档");
+    assert!(store.read().state.subscriptions.is_empty(), "不得恢复半份归档");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn v2_sync_with_phone_progress_favorites_cms_music_is_idempotent_and_no_doubling() {
-    use crate::maccms_tvbox::cms_site_key;
+async fn v2_sync_with_phone_progress_favorites_music_is_idempotent_and_no_doubling() {
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD as B64_URL, Engine as _};
 
     let _serial = SERIAL.lock().await;
     let t = temp_store("v2_nodup");
     let (dav, url) = server().await;
     let cfg = config(&url);
-    let api = "https://ffzy.example.com/api.php/provide/vod";
-    let key = cms_site_key(api);
     let plugin_sid = format!("plugin:com.example.site:{}", B64_URL.encode("vid_42"));
     let archive = phone_archive(json!({
-        "cmsSites": [{ "key": key, "name": "非凡", "api": api, "adult": false, "enabled": true, "origin": "订阅" }],
+        "pluginSubscriptions": [{ "url": "https://sub.example.com/list.json", "name": "精选" }],
         "progress": [
             { "sid": "7451234567890", "title": "红果剧", "cover": "", "epIndex": 2, "ep": 3, "sec": 45.0, "dur": 120.0, "updatedAtMs": 1_750_000_000_000i64 },
-            { "sid": plugin_sid, "title": "插件剧", "cover": "", "epIndex": 0, "ep": 1, "sec": 10.0, "dur": 90.0, "updatedAtMs": 1_750_000_000_001i64 },
-            { "sid": format!("cms:{key}:888"), "title": "采集剧", "cover": "", "epIndex": 0, "ep": 1, "sec": 5.0, "dur": 60.0, "updatedAtMs": 1_750_000_000_002i64 }
+            { "sid": plugin_sid, "title": "插件剧", "cover": "", "epIndex": 0, "ep": 1, "sec": 10.0, "dur": 90.0, "updatedAtMs": 1_750_000_000_001i64 }
         ],
         "favorites": [
             { "sid": "7451234567890", "title": "红果剧", "cover": "", "updatedAtMs": 1_750_000_000_000i64 },
@@ -316,8 +318,8 @@ async fn v2_sync_with_phone_progress_favorites_cms_music_is_idempotent_and_no_do
 
     run_webdav_sync(&store, &cfg).await.expect("首轮同步");
     let portable = segment_json(&dav, "portable");
-    assert_eq!(portable["cmsSites"].as_array().unwrap().len(), 1);
-    assert_eq!(portable["progress"].as_array().unwrap().len(), 3);
+    assert_eq!(portable["pluginSubscriptions"].as_array().unwrap().len(), 1);
+    assert_eq!(portable["progress"].as_array().unwrap().len(), 2);
     assert_eq!(portable["favorites"].as_array().unwrap().len(), 2);
     assert_eq!(portable["music"]["favorites"].as_array().unwrap().len(), 1);
 
@@ -326,8 +328,8 @@ async fn v2_sync_with_phone_progress_favorites_cms_music_is_idempotent_and_no_do
     run_webdav_sync(&store, &cfg).await.expect("第二轮同步");
     assert_eq!(dav.lock().puts.len(), puts_before, "第二轮无改动不得有任何 PUT");
     let s = store.read();
-    assert_eq!(s.state.maccms_sites.len(), 1);
-    assert_eq!(s.state.history.len(), 3);
+    assert_eq!(s.state.subscriptions.len(), 1);
+    assert_eq!(s.state.history.len(), 2);
     assert_eq!(s.state.favorites.len(), 2);
     assert_eq!(s.state.music_favorites.len(), 1);
 }
