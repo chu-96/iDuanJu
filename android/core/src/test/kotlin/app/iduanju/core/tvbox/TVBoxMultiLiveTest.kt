@@ -1,5 +1,7 @@
 package app.iduanju.core.tvbox
 
+import app.iduanju.core.util.LenientJson.Malformed
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -35,7 +37,7 @@ class TVBoxMultiLiveTest {
 
     @Test
     fun emptyPingtaiThrowsReadableError() {
-        assertThrows(LenientJson.Malformed::class.java) {
+        assertThrows(Malformed::class.java) {
             TVBoxConfig.parse("""{"pingtai": []}""", "http://api.hclyz.com:81/mf/json.txt")
         }
     }

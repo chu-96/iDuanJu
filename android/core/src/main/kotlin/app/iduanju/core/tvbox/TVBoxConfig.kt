@@ -1,5 +1,7 @@
 package app.iduanju.core.tvbox
 
+import app.iduanju.core.util.LenientJson.Malformed
+
 import app.iduanju.core.util.Bytes
 import app.iduanju.core.util.J
 import org.json.JSONArray
@@ -113,21 +115,21 @@ data class TVBoxConfig(
         fun parse(text: String, base: String): ParsedConfig {
             val t = text.trimStart('﻿', ' ', '\t', '\r', '\n')
             if (LiveParser.looksLikeList(t)) return ParsedConfig.Live(text)
-            if (t.startsWith("<")) throw LenientJson.Malformed("这个地址返回的是网页，不是 TVBox 配置")
+            if (t.startsWith("<")) throw Malformed("这个地址返回的是网页，不是 TVBox 配置")
             val start = t.indexOfFirst { it == '{' || it == '[' }
-            if (start < 0) throw LenientJson.Malformed("不是 TVBox 配置或直播列表")
-            val root = try { LenientJson.parse(t) } catch (e: LenientJson.Malformed) { if (start == 0) throw e else LenientJson.parse(t.substring(start)) }
+            if (start < 0) throw Malformed("不是 TVBox 配置或直播列表")
+            val root = try { LenientJson.parse(t) } catch (e: Malformed) { if (start == 0) throw e else LenientJson.parse(t.substring(start)) }
             TVBoxUrl.resolveTree(root, base)
-            if (root is JSONArray) return if (LiveParser.isJsonGroups(root)) ParsedConfig.Live(text) else throw LenientJson.Malformed("不是 TVBox 配置")
-            val o = root as? JSONObject ?: throw LenientJson.Malformed("不是 TVBox 配置")
+            if (root is JSONArray) return if (LiveParser.isJsonGroups(root)) ParsedConfig.Live(text) else throw Malformed("不是 TVBox 配置")
+            val o = root as? JSONObject ?: throw Malformed("不是 TVBox 配置")
             depot(o, base)?.let { return ParsedConfig.Depot(it) }
             if (LiveParser.isJsonLiveObject(o)) return ParsedConfig.Live(text)
             val known = listOf("sites", "lives", "spider", "parses", "pingtai").any { o.has(it) }
-            if (!known) throw LenientJson.Malformed(J.firstNonEmpty(J.str(o.opt("msg")), J.str(o.opt("message")), J.str(o.opt("error"))).ifEmpty { "不是 TVBox 配置（缺少 sites / lives / spider）" })
+            if (!known) throw Malformed(J.firstNonEmpty(J.str(o.opt("msg")), J.str(o.opt("message")), J.str(o.opt("error"))).ifEmpty { "不是 TVBox 配置（缺少 sites / lives / spider）" })
             val config = config(o, base)
             if (config.sites.isEmpty() && config.lives.isEmpty()) {
                 val msg = J.firstNonEmpty(J.str(o.opt("msg")), J.str(o.opt("warningText")))
-                throw LenientJson.Malformed(msg.ifEmpty { "配置里没有点播站点，也没有直播列表" })
+                throw Malformed(msg.ifEmpty { "配置里没有点播站点，也没有直播列表" })
             }
             return ParsedConfig.Config(config)
         }

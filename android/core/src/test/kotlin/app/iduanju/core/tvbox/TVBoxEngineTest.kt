@@ -1,5 +1,7 @@
 package app.iduanju.core.tvbox
 
+import app.iduanju.core.util.LenientJson.Malformed
+
 import app.iduanju.core.hongguo.HGEpisode
 import app.iduanju.core.hongguo.HGStreamKind
 import app.iduanju.core.util.Bytes
@@ -272,7 +274,7 @@ class TVBoxEngineTest {
         assertEquals(at("/a.jar"), (c.parsed as ParsedConfig.Config).config.spider); assertEquals("okhttp/4.12.0", seen.last().getHeader("User-Agent"))
         assertEquals(at("/c.json"), (loader.load(at("/d.json"), false).parsed as ParsedConfig.Depot).entries.single().url)
         assertTrue(loader.load(at("/l.txt"), false).parsed is ParsedConfig.Live)
-        assertThrows(LenientJson.Malformed::class.java) { runBlocking { loader.load(at("/web"), false) } }
+        assertThrows(Malformed::class.java) { runBlocking { loader.load(at("/web"), false) } }
         assertTrue(assertThrows(ProviderException::class.java) { runBlocking { loader.load(at("/none"), false) } }.message!!.contains("404"))
         assertEquals("http://a.example/x", ConfigLoader.normalize(" a.example/x ")); assertThrows(ProviderException::class.java) { ConfigLoader.normalize("ftp://x/y") }; assertThrows(ProviderException::class.java) { ConfigLoader.normalize("hello") }
     }

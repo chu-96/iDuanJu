@@ -1,5 +1,7 @@
 package app.iduanju.core.tvbox
 
+import app.iduanju.core.util.LenientJson.Malformed
+
 import app.iduanju.core.util.Bytes
 import app.iduanju.core.util.J
 import org.json.JSONArray
@@ -30,7 +32,7 @@ class TVBoxConfigTest {
         // the same text hidden behind the Base64 marker of a picture
         val carried = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3) + ("xyzAbCd1234**" + Bytes.b64(hex.toByteArray())).toByteArray()
         assertEquals(plain, TVBoxDecoder.decode(carried))
-        assertThrows(LenientJson.Malformed::class.java) { TVBoxDecoder.decode(hex.dropLast(40)) }
+        assertThrows(Malformed::class.java) { TVBoxDecoder.decode(hex.dropLast(40)) }
     }
 
     @Test fun picturesCarryJars() {
@@ -46,7 +48,7 @@ class TVBoxConfigTest {
         assertEquals("https://h.example/c.json", url)
         val c = Cipher.getInstance("AES/ECB/PKCS5Padding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(pad(key).toByteArray(), "AES")) }
         assertEquals(plain, TVBoxDecoder.decode(Bytes.hex(c.doFinal(plain.toByteArray())), key))
-        assertThrows(LenientJson.Malformed::class.java) { TVBoxDecoder.decode(Bytes.hex(c.doFinal(plain.toByteArray())), "wrong") }
+        assertThrows(Malformed::class.java) { TVBoxDecoder.decode(Bytes.hex(c.doFinal(plain.toByteArray())), "wrong") }
     }
 
     @Test fun readsTheFullFieldModelAndTolerantTypes() {
@@ -92,10 +94,10 @@ class TVBoxConfigTest {
     }
 
     @Test fun messagesAndForeignContentAreReadableErrors() {
-        assertEquals("账号已过期", assertThrows(LenientJson.Malformed::class.java) { TVBoxConfig.parse("""{"code":500,"msg":"账号已过期"}""", "") }.message)
-        assertTrue(assertThrows(LenientJson.Malformed::class.java) { TVBoxConfig.parse("<!DOCTYPE html><html></html>", "") }.message!!.contains("网页"))
-        assertTrue(assertThrows(LenientJson.Malformed::class.java) { TVBoxConfig.parse("""{"sites":[],"spider":""}""", "") }.message!!.contains("没有点播站点"))
-        assertThrows(LenientJson.Malformed::class.java) { TVBoxConfig.parse("hello", "") }
+        assertEquals("账号已过期", assertThrows(Malformed::class.java) { TVBoxConfig.parse("""{"code":500,"msg":"账号已过期"}""", "") }.message)
+        assertTrue(assertThrows(Malformed::class.java) { TVBoxConfig.parse("<!DOCTYPE html><html></html>", "") }.message!!.contains("网页"))
+        assertTrue(assertThrows(Malformed::class.java) { TVBoxConfig.parse("""{"sites":[],"spider":""}""", "") }.message!!.contains("没有点播站点"))
+        assertThrows(Malformed::class.java) { TVBoxConfig.parse("hello", "") }
         assertTrue(TVBoxConfig.parse("#EXTM3U\n#EXTINF:-1,A\nhttp://a.example/1.m3u8", "") is ParsedConfig.Live)
         assertTrue(TVBoxConfig.parse("央视,#genre#\nCCTV1,http://a.example/1", "") is ParsedConfig.Live)
         assertTrue(TVBoxConfig.parse("# 注释\n{\"lives\":[{\"name\":\"a\",\"url\":\"http://a.example/l.txt\"}]}", "") is ParsedConfig.Config)

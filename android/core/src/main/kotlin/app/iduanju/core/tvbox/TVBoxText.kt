@@ -1,5 +1,7 @@
 package app.iduanju.core.tvbox
 
+import app.iduanju.core.util.LenientJson.Malformed
+
 import app.iduanju.core.util.Bytes
 import app.iduanju.core.util.J
 import org.json.JSONArray
@@ -233,13 +235,13 @@ object TVBoxDecoder {
 
     private fun pad16(s: String) = (s + "0000000000000000").substring(0, maxOf(16, s.length).let { if (s.length <= 16) 16 else it })
 
-    private fun hex(s: String): ByteArray = Bytes.fromHex(s) ?: throw LenientJson.Malformed("配置密文不是有效的十六进制")
+    private fun hex(s: String): ByteArray = Bytes.fromHex(s) ?: throw Malformed("配置密文不是有效的十六进制")
 
     private fun cbc(data: String): String {
         val plain = String(hex(data), Charsets.ISO_8859_1).lowercase()
         val from = plain.indexOf("$#"); val to = plain.indexOf("#$")
         val cut = data.indexOf("2324")
-        if (from < 0 || to <= from || plain.length < 13 || cut < 0 || data.length < cut + 30) throw LenientJson.Malformed("配置密文不完整")
+        if (from < 0 || to <= from || plain.length < 13 || cut < 0 || data.length < cut + 30) throw Malformed("配置密文不完整")
         val key = pad16(plain.substring(from + 2, to))
         val iv = pad16(plain.substring(plain.length - 13))
         val body = data.substring(cut + 4, data.length - 26)
@@ -247,7 +249,7 @@ object TVBoxDecoder {
     }
 
     private fun ecb(data: String, key: String): String {
-        val body = if (HEX.matches(data)) hex(data.filterNot { it.isWhitespace() }) else Bytes.b64decode(data) ?: throw LenientJson.Malformed("配置密文无法识别")
+        val body = if (HEX.matches(data)) hex(data.filterNot { it.isWhitespace() }) else Bytes.b64decode(data) ?: throw Malformed("配置密文无法识别")
         return run("AES/ECB/PKCS5Padding", pad16(key), null, body)
     }
 
@@ -256,5 +258,5 @@ object TVBoxDecoder {
         val k = SecretKeySpec(key.toByteArray(), "AES")
         if (iv == null) c.init(Cipher.DECRYPT_MODE, k) else c.init(Cipher.DECRYPT_MODE, k, IvParameterSpec(iv.toByteArray()))
         String(c.doFinal(body), Charsets.UTF_8)
-    } catch (_: Exception) { throw LenientJson.Malformed("配置解密失败，请检查密钥") }
+    } catch (_: Exception) { throw Malformed("配置解密失败，请检查密钥") }
 }
