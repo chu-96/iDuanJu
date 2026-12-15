@@ -39,6 +39,7 @@ import app.iduanju.core.tvbox.TVBoxNet
 import app.iduanju.core.tvbox.TVBoxUrl
 import app.iduanju.core.util.NetGuard
 import app.iduanju.tvbox.LanNetworkBinding
+import app.iduanju.tvbox.TVBoxMediaGuard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import okhttp3.ConnectionPool
@@ -59,20 +60,6 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 internal class PlayerLanRefused(host: String) : UnknownHostException("不允许访问内网地址（$host）")
-
-private object PlayerLanGuard : okhttp3.Interceptor, Dns {
-    private fun allowed(a: InetAddress) = !a.isLoopbackAddress && !NetGuard.isBlockedIP(a.hostAddress.orEmpty())
-
-    override fun lookup(hostname: String): List<InetAddress> =
-        Dns.SYSTEM.lookup(hostname).filter { allowed(it) }.ifEmpty { throw PlayerLanRefused(hostname) }
-
-    override fun intercept(chain: okhttp3.Interceptor.Chain): Response {
-        val h = chain.request().url.host
-        if (h == "localhost" || h.startsWith("127.") || h == "::1") throw PlayerLanRefused(h)
-        if (NetGuard.isIPLiteral(h) && !allowed(InetAddress.getByName(h))) throw PlayerLanRefused(h)
-        return chain.proceed(chain.request())
-    }
-}
 
 private object LanDirectProxySelector : ProxySelector() {
     override fun select(uri: URI?): List<Proxy> {
@@ -95,7 +82,7 @@ internal object PlayerHttp {
         .retryOnConnectionFailure(true)
         .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
     private val system = direct.newBuilder().proxySelector(LanDirectProxySelector).build()
-    private fun guarded(c: OkHttpClient) = c.newBuilder().dns(PlayerLanGuard).addNetworkInterceptor(PlayerLanGuard).build()
+    private fun guarded(c: OkHttpClient) = c.newBuilder().dns(TVBoxMediaGuard).addNetworkInterceptor(TVBoxMediaGuard).build()
     private val guardedDirect by lazy { guarded(direct) }
     private val guardedSystem by lazy { guarded(system) }
     val client: OkHttpClient get() = if (HGNet.playerUsesSystemProxy) system else direct
