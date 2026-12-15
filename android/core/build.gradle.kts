@@ -20,7 +20,6 @@ tasks.test {
     // live network tests only when -Plive is passed
     systemProperty("idj.live", project.findProperty("live")?.toString() ?: "")
     systemProperty("idj.probe", project.findProperty("probe")?.toString() ?: "")
-    project.findProperty("cmsApi")?.let { systemProperty("idj.cmsApi", it.toString()) }
     testLogging { showStandardStreams = true }
     project.findProperty("hgDevice")?.let { systemProperty("idj.hgDevice", it.toString()) }
     project.findProperty("bindLocal")?.let { systemProperty("idj.bindLocal", it.toString()) }

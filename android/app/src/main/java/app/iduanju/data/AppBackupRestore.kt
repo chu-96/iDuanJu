@@ -3,8 +3,6 @@ package app.iduanju.data
 import android.content.Context
 import android.util.Base64
 import app.iduanju.IdjApp
-import app.iduanju.core.cms.CMSCategory
-import app.iduanju.core.cms.CMSSite
 import app.iduanju.core.hls.HLSAdFilter
 import app.iduanju.core.manga.MangaItem
 import app.iduanju.core.novel.LegadoCookies
@@ -255,7 +253,6 @@ internal suspend fun AppBackup.restoreImpl(ctx: Context, parsed: JSONObject): Re
     withContext(Dispatchers.Main.immediate) {
         app.plugins.reloadFromDisk()
         app.pluginAccounts.reloadFromPrefs()
-        app.cms.reloadFromPrefs()
         app.library.reloadFromPrefs()
         app.manga.reloadFromPrefs()
         app.tg.reloadFromPrefs()
@@ -282,7 +279,6 @@ internal suspend fun AppBackup.restoreImpl(ctx: Context, parsed: JSONObject): Re
     return withContext(Dispatchers.Main.immediate) {
         RestoreSummary(
             plugins = app.plugins.plugins.size,
-            cmsSites = app.cms.sites.size,
             favorites = app.library.favorites.size,
             history = app.library.history.size,
             bookSources = bookSourcesCount,
@@ -421,11 +417,6 @@ private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObj
     }
     val pulled = app.library.history.filter { it.seriesId in pulledIds }
 
-    // MacCMS sites
-    portable.optJSONArray("cmsSites")?.let { arr ->
-        val sites = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(CMSSite::fromJSON) }.filter { it.key.isNotEmpty() && it.api.isNotEmpty() }
-        if (sites.isNotEmpty()) app.cms.mergeSites(sites)
-    }
 
     // Plugin subscriptions
     portable.optJSONArray("pluginSubscriptions")?.let { arr ->
@@ -750,7 +741,6 @@ private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObj
         if (hp.has("showNovelTab")) st.updateShowNovelTab(hp.optBoolean("showNovelTab", true))
         if (hp.has("showMusicTab")) st.updateShowMusicTab(hp.optBoolean("showMusicTab", true))
         if (hp.has("showTVBoxTab")) st.updateShowTVBoxTab(hp.optBoolean("showTVBoxTab", false))
-        if (hp.has("enableCMS")) st.updateEnableCMS(hp.optBoolean("enableCMS", false))
     }
 
     // Content filter word lists (LWW)
@@ -765,7 +755,7 @@ private fun AppBackup.mergePortable(ctx: Context, app: IdjApp, portable: JSONObj
         }
     }
 
-    if (portable.has("adultUnlocked")) app.cms.adultUnlocked = portable.optBoolean("adultUnlocked", false)
+    if (portable.has("adultUnlocked")) app.settings.adultUnlocked = portable.optBoolean("adultUnlocked", false)
     if (portable.has("adStripEnabled")) {
         val ad = portable.optBoolean("adStripEnabled", true)
         app.settings.adStripEnabled = ad
@@ -939,10 +929,6 @@ private fun AppBackup.mergeAndroidPrefs(ctx: Context, allPrefs: JSONObject) {
                 }
                 name == "idj" && k == PluginStore.SUBS && type == "s" -> {
                     val merged = mergeJsonArrayByKey(entry.optString("v", "[]"), sp.getString(k, "[]") ?: "[]", "url")
-                    ed.putString(k, merged)
-                }
-                name == "idj" && k == CMSStore.KEY && type == "s" -> {
-                    val merged = mergeJsonArrayByKey(entry.optString("v", "[]"), sp.getString(k, "[]") ?: "[]", "key")
                     ed.putString(k, merged)
                 }
                 name == "idj" && k == "stv.tg.channels" && type == "s" -> {

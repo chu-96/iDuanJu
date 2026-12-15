@@ -18,7 +18,6 @@ class IdjApp : Application(), coil.ImageLoaderFactory {
         private set
     lateinit var library: LibraryStore
         private set
-    lateinit var cms: app.iduanju.data.CMSStore
     lateinit var tvbox: app.iduanju.tvbox.TVBoxStore
         private set
     lateinit var plugins: app.iduanju.plugin.PluginStore
@@ -46,7 +45,7 @@ class IdjApp : Application(), coil.ImageLoaderFactory {
     lateinit var musicPlayer: app.iduanju.music.MusicPlayerController
         private set
 
-    /** Covers: 黄果 CDNs obfuscate images (AES / XOR) — decoded in an OkHttp interceptor; TVBox covers carry request headers. */
+    /** Covers: 黄果 CDNs obfuscate images (AES / XOR) — decoded in an OkHttp interceptor. */
     override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this)
         .okHttpClient {
             okhttp3.OkHttpClient.Builder().addInterceptor(app.iduanju.huangguo.CoverDecryptInterceptor)
@@ -76,7 +75,6 @@ class IdjApp : Application(), coil.ImageLoaderFactory {
         hgWebAccount = app.iduanju.data.HongguoWebAccount(this)
         app.iduanju.core.hls.HLSAdFilter.enabled = getSharedPreferences("idj", MODE_PRIVATE).getBoolean("stv.hls.adstrip", true)
         library = LibraryStore(this)
-        cms = app.iduanju.data.CMSStore(this)
         tvbox = app.iduanju.tvbox.TVBoxStore(this)
         plugins = app.iduanju.plugin.PluginStore(this)
         pluginAccounts = app.iduanju.plugin.PluginAccountManager(this)

@@ -96,7 +96,7 @@ fun TVBoxHubScreen(onOpenConfig: () -> Unit, onOpenDetail: (sid: String) -> Unit
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val model = viewModel<TVBoxHubModel>()
-    val adult = IdjApp.instance.cms.adultUnlocked
+    val adult = IdjApp.instance.settings.adultUnlocked
     val repo = store.activeRepo
     // before any pane is created for this state of the config
     remember(repo?.id, repo?.record?.updatedAt, repo?.record?.trust) { model.sync(repo); true }

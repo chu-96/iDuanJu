@@ -46,7 +46,6 @@ internal object ConfigSyncNames {
     val PORTABLE_SCALARS = listOf("adStripEnabled", "adultUnlocked")
     val TVBOX_SCALARS = listOf("active", "allowLan", "doh")
 
-    val CMS_SITES = CollectionSpec("cmsSites", listOf("key"))
     val SUBSCRIPTIONS = CollectionSpec("pluginSubscriptions", listOf("url"))
     /** cookies 不参与比较，恢复时沿用原有的 cookie 合并。 */
     val PLUGIN_BUNDLES = CollectionSpec("pluginBundles", listOf("id"), setOf("cookies"))
@@ -60,7 +59,6 @@ internal object ConfigSyncNames {
 
     /** portable 段里直接是数组的集合：归档字段名 → 规格。 */
     val PORTABLE_ARRAYS = linkedMapOf(
-        "cmsSites" to CMS_SITES,
         "pluginSubscriptions" to SUBSCRIPTIONS,
         "pluginBundles" to PLUGIN_BUNDLES,
         "tgChannels" to TG_CHANNELS,

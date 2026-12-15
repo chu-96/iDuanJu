@@ -39,7 +39,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * iOS SourcesView (我的 → 片源管理): 内置 sources, adult gate (with 18+ confirmation), 插件与采集站 link,
+ * iOS SourcesView (我的 → 片源管理): 内置 sources, adult gate (with 18+ confirmation), 插件管理 link,
  * playback options. The 红果 device override is an advanced option, folded at the bottom.
  */
 @Composable
@@ -64,7 +64,7 @@ fun SourcesScreen(onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var tvboxResidueBytes by remember { mutableLongStateOf(0L) }
     val scope = rememberCoroutineScope()
-    val adult = ia.cms.adultUnlocked
+    val adult = ia.settings.adultUnlocked
     LaunchedEffect(Unit) { tvboxResidueBytes = ia.tvbox.jarSandboxBytes() }
 
     SettingsPage("片源管理", onBack) {
@@ -101,21 +101,17 @@ fun SourcesScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            RowDivider()
-            SwitchRow("启用苹果 CMS 采集站", ProfileIcons.server, "默认关闭；开启后在「插件」中管理采集站并在首页与搜索中显示", ia.settings.enableCMS) {
-                ia.settings.updateEnableCMS(it)
-            }
         }
-        Group(if (ia.settings.enableCMS) "插件与采集站" else "插件") {
+        Group("插件") {
             LinkRow(
                 "插件管理",
                 ProfileIcons.plugin,
-                sub = if (ia.settings.enableCMS) "导入 .idjplugin 插件包、订阅、苹果 CMS 采集站与账号登录" else "导入 .idjplugin 插件包、订阅与账号登录",
+                sub = "导入 .idjplugin 插件包、订阅与账号登录",
             ) { go("plugins") }
         }
-        Group("成人内容（默认隐藏）", footer = "开启后你自行安装的成人插件、采集站、Telegram 频道与漫画插件才会显示；所有结果一律过滤未成年人与非自愿题材。") {
-            SwitchRow("显示成人片源", ProfileIcons.film, "成人插件 / 采集站 / 频道 / 漫画 · 仅限年满 18 周岁", adult) {
-                if (it) confirmAdult = true else { ia.cms.adultUnlocked = false; message = "已隐藏成人片源" }
+        Group("成人内容（默认隐藏）", footer = "开启后你自行安装的成人插件、Telegram 频道与漫画插件才会显示；所有结果一律过滤未成年人与非自愿题材。") {
+            SwitchRow("显示成人片源", ProfileIcons.film, "成人插件 / 频道 / 漫画 · 仅限年满 18 周岁", adult) {
+                if (it) confirmAdult = true else { ia.settings.adultUnlocked = false; message = "已隐藏成人片源" }
             }
         }
         Group("播放设置") {
@@ -253,7 +249,7 @@ fun SourcesScreen(onBack: () -> Unit) {
         title = "显示成人片源？",
         message = "仅限年满 18 周岁的用户。开启后你自行安装的成人片源、频道与漫画插件才会显示；可随时在这里关闭。",
         confirmText = "我已年满 18 周岁",
-        onConfirm = { ia.cms.adultUnlocked = true; confirmAdult = false; message = "已显示成人片源" },
+        onConfirm = { ia.settings.adultUnlocked = true; confirmAdult = false; message = "已显示成人片源" },
     )
 }
 

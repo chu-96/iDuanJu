@@ -108,7 +108,7 @@ fun TVBoxConfigScreen(onBack: () -> Unit) {
     }
     val missingJars = remember(repo, store.localFilesVersion) { store.missingLocalJars(repo) }
     var query by remember { mutableStateOf("") }
-    val adult = IdjApp.instance.cms.adultUnlocked
+    val adult = IdjApp.instance.settings.adultUnlocked
     val shown = remember(repo?.sites, adult, query) {
         val q = query.trim()
         repo?.sites.orEmpty().filter { (adult || !it.site.adult) && !it.site.hide && (q.isEmpty() || it.site.name.contains(q, true) || it.site.api.contains(q, true)) }
@@ -329,7 +329,7 @@ fun TVBoxConfigScreen(onBack: () -> Unit) {
                             if (tab == "点播站点" && repo.sites.isNotEmpty()) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TvSearchField(query, { query = it }, "搜索站点", Modifier.weight(1f))
                                 CapsuleButton(if (store.testing) "停止" else "测速", Icons.Rounded.Speed) {
-                                    if (store.testing) store.stopSpeedTest() else store.testSpeed(store.visibleSites(repo, IdjApp.instance.cms.adultUnlocked).filter { !it.site.kind.isCode || repo.trusted }.map { it.uid })
+                                    if (store.testing) store.stopSpeedTest() else store.testSpeed(store.visibleSites(repo, IdjApp.instance.settings.adultUnlocked).filter { !it.site.kind.isCode || repo.trusted }.map { it.uid })
                                 }
                             }
                         }

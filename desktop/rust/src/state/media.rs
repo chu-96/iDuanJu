@@ -3,12 +3,11 @@ use super::helpers::{
 };
 use super::CoreEngine;
 use crate::crypto_host::decode_bytes;
-use crate::maccms_tvbox::{maccms_category, maccms_detail, maccms_home, maccms_search};
 use crate::models::{
     ActorProfileResult, ActorRankPage, CategoryDef, CelebrityItem, ComicChapter, ComicImageItem,
     ComicPagesResult, DetailBlock, EpisodeItem, FilterOption, FilterPanelResult, FilterRow, HomeResult,
-    InstalledPlugin, MacCmsSite, MediaDetail, PageResult, PlayLine, PlayResult, PluginType, RankedActorItem,
-    StreamItem, SubtitleItem,
+    InstalledPlugin, MediaDetail, PageResult, PlayLine, PlayResult, PluginType, RankedActorItem, StreamItem,
+    SubtitleItem,
 };
 use crate::plugin_runtime::{cookie_header_for_url, invoke_idj1, load_plugin_cookies};
 use crate::proxy::ProxyTicket;
@@ -22,25 +21,6 @@ impl CoreEngine {
     // ==================== Video / ShortDrama / Actor / Filter ====================
 
     pub(super) async fn run_plugin_home(&self, pid: &str) -> Result<Value, (String, String)> {
-        if let Some(site) = self
-            .store
-            .read()
-            .state
-            .maccms_sites
-            .iter()
-            .find(|s| s.key == pid)
-            .cloned()
-        {
-            return maccms_home(&site)
-                .await
-                .map(|mut r| {
-                    for it in &mut r.items {
-                        it.cover = self.proxy_plain_external_image_if_needed(&it.cover);
-                    }
-                    json!(r)
-                })
-                .map_err(|e| ("E_NETWORK".into(), e));
-        }
         let (plugin, script, dir) = self.load_plugin_bundle(pid)?;
         let raw = invoke_idj1(
             plugin.clone(),
@@ -95,25 +75,6 @@ impl CoreEngine {
         session_id: Option<String>,
         seen_ids: Vec<String>,
     ) -> Result<Value, (String, String)> {
-        if let Some(site) = self
-            .store
-            .read()
-            .state
-            .maccms_sites
-            .iter()
-            .find(|s| s.key == pid)
-            .cloned()
-        {
-            return maccms_category(&site, cat_id, page)
-                .await
-                .map(|mut r| {
-                    for it in &mut r.items {
-                        it.cover = self.proxy_plain_external_image_if_needed(&it.cover);
-                    }
-                    json!(r)
-                })
-                .map_err(|e| ("E_NETWORK".into(), e));
-        }
         let (plugin, script, dir) = self.load_plugin_bundle(pid)?;
         let mut arg = json!({
             "id": cat_id,
@@ -472,33 +433,6 @@ impl CoreEngine {
                 }
             }
         }
-        let cms_sites: Vec<MacCmsSite> = {
-            let s = self.store.read();
-            let allow_adult = s.state.settings.show_adult;
-            if s.state.settings.enable_maccms || s.state.settings.enable_tvbox {
-                s.state
-                    .maccms_sites
-                    .iter()
-                    .filter(|c| {
-                        c.enabled && (!c.adult || allow_adult) && (plugin_id.is_empty() || c.key == plugin_id)
-                    })
-                    .cloned()
-                    .collect()
-            } else {
-                Vec::new()
-            }
-        };
-        for site in cms_sites {
-            if let Ok(mut r) = maccms_search(&site, keyword, page).await {
-                if r.has_more {
-                    any_has_more = true;
-                }
-                for it in &mut r.items {
-                    it.cover = self.proxy_plain_external_image_if_needed(&it.cover);
-                }
-                all_items.extend(r.items);
-            }
-        }
         Ok(json!(PageResult {
             items: all_items,
             page,
@@ -509,31 +443,25 @@ impl CoreEngine {
         }))
     }
 
-    pub(super) async fn run_detail(&self, pid: &str, id: &str) -> Result<Value, (String, String)> {
-        if let Some(site) = self
-            .store
-            .read()
-            .state
-            .maccms_sites
-            .iter()
-            .find(|s| s.key == pid)
-            .cloned()
-        {
-            return maccms_detail(&site, id)
-                .await
-                .map(|mut r| {
-                    r.cover = self.proxy_plain_external_image_if_needed(&r.cover);
-                    json!(r)
-                })
-                .map_err(|e| ("E_NETWORK".into(), e));
-        }
+    pub(super) async fn run_detail(
+        &self,
+        pid: &str,
+        id: &str,
+        page: i32,
+        cursor: Option<&str>,
+    ) -> Result<Value, (String, String)> {
         let (plugin, script, dir) = self.load_plugin_bundle(pid)?;
+        let safe_page = page.max(1);
+        let mut payload = json!({ "id": id, "page": safe_page });
+        if let Some(c) = cursor.filter(|s| !s.is_empty()) {
+            payload["cursor"] = json!(c);
+        }
         let raw = invoke_idj1(
             plugin.clone(),
             script,
             dir.clone(),
             "detail".into(),
-            json!({ "id": id }),
+            payload,
             self.log_sink(),
         )
         .await?;
@@ -648,15 +576,45 @@ impl CoreEngine {
             raw.get("coverTransform"),
         );
         let (blocks, unauthorized_media_domains) = self.parse_detail_blocks(&plugin, &dir, raw.get("blocks"));
-        let nested_items = if str_field(raw.get("mode")).eq_ignore_ascii_case("list") {
+        let is_list_mode = str_field(raw.get("mode")).eq_ignore_ascii_case("list");
+        let nested_items = if is_list_mode {
             let mut seen_nested = HashSet::new();
             self.normalize_media_items(raw.get("items"), &plugin)
                 .into_iter()
                 .filter(|x| seen_nested.insert(x.id.clone()))
-                .take(120)
+                .take(2000)
                 .collect()
         } else {
             Vec::new()
+        };
+        let nested_total = if is_list_mode {
+            let raw_total = raw
+                .get("total")
+                .or_else(|| raw.get("totalCount"))
+                .and_then(|v| {
+                    v.as_u64()
+                        .or_else(|| v.as_i64().filter(|&n| n >= 0).map(|n| n as u64))
+                        .or_else(|| v.as_str().and_then(|s| s.trim().parse::<u64>().ok()))
+                })
+                .unwrap_or(0) as usize;
+            raw_total.max(nested_items.len())
+        } else {
+            0
+        };
+        let nested_has_more = is_list_mode && raw.get("hasMore").and_then(|v| v.as_bool()).unwrap_or(false);
+        let nested_next_page = if is_list_mode {
+            raw.get("nextPage")
+                .and_then(|v| v.as_i64())
+                .map(|n| n as i32)
+                .unwrap_or(safe_page + 1)
+                .max(safe_page + 1)
+        } else {
+            safe_page + 1
+        };
+        let nested_next_cursor = if is_list_mode {
+            opt_str_field(raw.get("nextCursor").or_else(|| raw.get("cursor")))
+        } else {
+            None
         };
         let cover = if cover.is_empty() && !nested_items.is_empty() {
             nested_items
@@ -667,8 +625,10 @@ impl CoreEngine {
         } else {
             cover
         };
-        let episode_label = if opt_str_field(raw.get("episodeLabel")).is_none() && !nested_items.is_empty() {
-            format!("共 {} 部作品", nested_items.len())
+        let episode_label = if opt_str_field(raw.get("episodeLabel")).is_none()
+            && (!nested_items.is_empty() || nested_total > 0)
+        {
+            format!("共 {} 部作品", nested_total.max(nested_items.len()))
         } else {
             episode_label
         };
@@ -695,6 +655,10 @@ impl CoreEngine {
             chapters,
             blocks,
             nested_items,
+            nested_has_more,
+            nested_total,
+            nested_next_page,
+            nested_next_cursor,
             unauthorized_media_domains,
         }))
     }
