@@ -85,7 +85,6 @@ fun SourcesScreen(onBack: () -> Unit) {
     val bottomTabCustomized = ia.settings.bottomTabOrder.isNotEmpty() || ia.settings.bottomTabLabels.isNotEmpty()
     var tvboxResidueBytes by remember { mutableLongStateOf(0L) }
     val scope = rememberCoroutineScope()
-    val adult = ia.settings.adultUnlocked
     LaunchedEffect(Unit) { tvboxResidueBytes = ia.tvbox.jarSandboxBytes() }
 
     SettingsPage("片源管理", onBack) {
