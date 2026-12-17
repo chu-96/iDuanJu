@@ -35,7 +35,7 @@ extension PlaybackCoordinator {
             startTimer()
             // An explicit play wins over a stale interruption: iOS does not promise an `.ended` (another app's
             // audio, PiP interrupted by another app), and waiting for it left ▶ dead until the player was reopened.
-            if duration > 0, engine.currentTime >= duration - 0.15, engine.kind == .avplayer { seek(fraction: 0) }
+            if !isLive, duration > 0, engine.currentTime >= duration - 0.15, engine.kind == .avplayer { seek(fraction: 0) }
             play()
         } else if let current, errors[current] != nil {
             startTimer()
@@ -82,10 +82,21 @@ extension PlaybackCoordinator {
 
     /// ±10 s buttons / double tap.
     func seek(by seconds: Double) {
-        guard duration > 0 else { return }
+        guard duration > 0, !isLive else { return }
         let base = seekHold?.target ?? engine.currentTime
         let t = max(0, min(duration - 0.5, base + seconds))
         seek(fraction: t / duration)
+    }
+
+    func attachExternalSubtitles(for index: Int) {
+        externalSubtitles.attach(chosen[index]?.subtitles ?? [], lan: chosen[index]?.lan)
+        telemetry.subtitle = nil
+        if !externalSubtitlesDisabled,
+           engine.selectedSubtitle == nil,
+           let preferred = externalSubtitles.preferredTrackID() {
+            externalSubtitles.select(preferred) { _ in }
+        }
+        refreshMediaOptions()
     }
 
     func refreshMediaOptions() {
@@ -94,6 +105,9 @@ extension PlaybackCoordinator {
         let all = st + externalSubtitles.tracks
         if all != subtitleOptions { subtitleOptions = all }
         if engine.selectedAudio != audioSelected { audioSelected = engine.selectedAudio }
+        if externalSubtitles.selected != nil, engine.selectedSubtitle != nil {
+            engine.selectSubtitle(nil)
+        }
         let sel = externalSubtitles.selected ?? engine.selectedSubtitle
         if sel != subtitleSelected { subtitleSelected = sel }
     }
@@ -102,9 +116,11 @@ extension PlaybackCoordinator {
     func selectAudio(_ id: Int) { engine.selectAudio(id); audioSelected = id }
     func selectSubtitle(_ id: Int?) {
         if let id, externalSubtitles.owns(id) {
+            externalSubtitlesDisabled = false
             engine.selectSubtitle(nil)
             externalSubtitles.select(id) { [weak self] message in self?.notice = message }
         } else {
+            externalSubtitlesDisabled = (id == nil)
             externalSubtitles.select(nil)
             engine.selectSubtitle(id)
             telemetry.subtitle = nil
@@ -227,7 +243,7 @@ extension PlaybackCoordinator {
         let s = engine.presentationSize
         if s.width > 0, s != videoSize { videoSize = s }
         if !hasFirstFrame, let i = readyIndex, let src = openedSource, engine.droppedVideoTrack {
-            if t > 0.05 { carryPosition = (i, t) }
+            if !isLive, t > 0.05 { carryPosition = (i, t) }
             playbackFailed(i, src: src, container: openedContainer, engine: engine.kind, error: AVError(.decoderNotFound), stalled: false)
             return
         }

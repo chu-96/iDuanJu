@@ -24,8 +24,8 @@ android {
         applicationId = "app.iduanju.dual"
         minSdk = MIN_SDK_VERSION
         targetSdk = 35
-        versionCode = 234
-        versionName = "1.0.34-dual"
+        versionCode = 236
+        versionName = "1.0.36-dual"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Chaquopy requires an explicit ABI list (each one costs about 17 MB): ARM by default, emulators with
         // -Pidj.abis=arm64-v8a,armeabi-v7a,x86_64. Without Python every ABI of the native dependencies is packaged.
@@ -82,6 +82,9 @@ android {
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/idj-assets"))
     sourceSets["main"].java.srcDir(if (withPython) "src/python/java" else "src/nopython/java")
     sourceSets["main"].java.srcDir(if (withTdlib) "src/tdlib/java" else "src/notdlib/java")
+}
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_compiler_config.conf"))
 }
 // The script runtimes are shared with iOS (shared/tvbox); ios_site is the iOS-only replacement for the pip packages below.
 val copyTVBoxScripts by tasks.registering(Sync::class) {

@@ -59,6 +59,8 @@ pub fn sub(key: &str, name: &str) -> PluginSubscription {
         name: name.into(),
         updated_at_ms: 0,
         plugin_count: 0,
+        entries: Vec::new(),
+        last_error: None,
     }
 }
 

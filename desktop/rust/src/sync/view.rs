@@ -12,7 +12,14 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub const HOME_GROUP: &str = "homePrefs";
 pub const TOP_GROUP: &str = "portable";
 /// 桌面能表示的 `portable.homePrefs` 键（`homeFolders` 是集合，单独处理）。
-pub const HOME_KEYS: [&str; 4] = ["homeOrder", "homeHidden", "homeAliases", "pinnedSearchSources"];
+pub const HOME_KEYS: [&str; 6] = [
+    "homeOrder",
+    "homeHidden",
+    "homeAliases",
+    "bottomTabOrder",
+    "bottomTabLabels",
+    "pinnedSearchSources",
+];
 /// 桌面能表示的 `portable` 顶层标量。
 pub const TOP_KEYS: [&str; 1] = ["adultUnlocked"];
 pub const TOMBSTONES_KEY: &str = "configTombstones";
@@ -229,6 +236,27 @@ fn home_values(portable: &Value) -> BTreeMap<String, Value> {
             .map(Value::String)
             .collect();
         values.insert("pinnedSearchSources".into(), Value::Array(norm));
+    }
+    if let Some(order) = values.get("bottomTabOrder").and_then(Value::as_array) {
+        let norm: Vec<Value> = order
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| Value::String(s.to_string()))
+            .collect();
+        values.insert("bottomTabOrder".into(), Value::Array(norm));
+    }
+    if let Some(labels) = values.get("bottomTabLabels").and_then(Value::as_object) {
+        let norm: Map<String, Value> = labels
+            .iter()
+            .filter_map(|(k, v)| {
+                let nk = k.trim();
+                let nv = v.as_str()?.trim();
+                (!nk.is_empty() && !nv.is_empty()).then(|| (nk.to_string(), Value::String(nv.to_string())))
+            })
+            .collect();
+        values.insert("bottomTabLabels".into(), Value::Object(norm));
     }
     values
 }

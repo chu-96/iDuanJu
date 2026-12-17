@@ -443,20 +443,74 @@ impl CoreEngine {
         }))
     }
 
+    fn synthesize_live_detail(
+        &self,
+        plugin: &InstalledPlugin,
+        id: &str,
+        fallback_title: Option<&str>,
+        fallback_cover: Option<&str>,
+    ) -> MediaDetail {
+        let resolved_title = fallback_title
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| {
+                if !id.trim().is_empty() {
+                    id.trim().to_string()
+                } else {
+                    plugin.manifest.name.clone()
+                }
+            });
+        let cover = fallback_cover
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|c| self.proxy_image_if_needed(plugin, c, None, None))
+            .unwrap_or_default();
+        MediaDetail {
+            id: id.to_string(),
+            plugin_id: plugin.id.clone(),
+            title: resolved_title.clone(),
+            cover,
+            episode_label: "直播".to_string(),
+            total_eps: 1,
+            lines: vec![PlayLine {
+                name: "直播频道".to_string(),
+                episodes: vec![EpisodeItem {
+                    id: id.to_string(),
+                    name: resolved_title,
+                    duration: 0,
+                }],
+            }],
+            ..Default::default()
+        }
+    }
+
     pub(super) async fn run_detail(
         &self,
         pid: &str,
         id: &str,
         page: i32,
         cursor: Option<&str>,
+        fallback_title: Option<&str>,
+        fallback_cover: Option<&str>,
     ) -> Result<Value, (String, String)> {
         let (plugin, script, dir) = self.load_plugin_bundle(pid)?;
+        let is_live = plugin.manifest.kind == PluginType::Live;
+        let has_detail_cap = plugin.manifest.capabilities.iter().any(|c| c == "detail");
+        if is_live && !has_detail_cap {
+            return Ok(json!(self.synthesize_live_detail(
+                &plugin,
+                id,
+                fallback_title,
+                fallback_cover
+            )));
+        }
         let safe_page = page.max(1);
         let mut payload = json!({ "id": id, "page": safe_page });
         if let Some(c) = cursor.filter(|s| !s.is_empty()) {
             payload["cursor"] = json!(c);
         }
-        let raw = invoke_idj1(
+        let raw = match invoke_idj1(
             plugin.clone(),
             script,
             dir.clone(),
@@ -464,8 +518,20 @@ impl CoreEngine {
             payload,
             self.log_sink(),
         )
-        .await?;
-        let lines: Vec<PlayLine> = raw
+        .await
+        {
+            Ok(v) => v,
+            Err(_) if is_live => {
+                return Ok(json!(self.synthesize_live_detail(
+                    &plugin,
+                    id,
+                    fallback_title,
+                    fallback_cover
+                )));
+            }
+            Err(e) => return Err(e),
+        };
+        let mut lines: Vec<PlayLine> = raw
             .get("lines")
             .and_then(|v| v.as_array())
             .map(|arr| {
@@ -547,7 +613,10 @@ impl CoreEngine {
                     .collect()
             })
             .unwrap_or_default();
-        let seasons = self.normalize_media_items(raw.get("seasons"), &plugin);
+        let mut seasons = self.normalize_media_items(raw.get("seasons"), &plugin);
+        crate::season_parser::sort_seasons(&mut seasons);
+        let recommendations =
+            self.normalize_media_items(raw.get("recommendations").or_else(|| raw.get("related")), &plugin);
         let first_line_len = lines.first().map(|l| l.episodes.len()).unwrap_or(0);
         let total_eps = raw
             .get("totalEps")
@@ -633,10 +702,54 @@ impl CoreEngine {
             episode_label
         };
 
+        let mut title = str_field(raw.get("title"));
+        if title.is_empty() {
+            if let Some(ft) = fallback_title.map(str::trim).filter(|s| !s.is_empty()) {
+                title = ft.to_string();
+            } else if is_live {
+                title = if !id.trim().is_empty() {
+                    id.trim().to_string()
+                } else {
+                    plugin.manifest.name.clone()
+                };
+            }
+        }
+        let cover = if cover.is_empty() {
+            fallback_cover
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|c| self.proxy_image_if_needed(&plugin, c, None, None))
+                .unwrap_or(cover)
+        } else {
+            cover
+        };
+        let mut total_eps = total_eps;
+        let mut episode_label = episode_label;
+        if is_live && lines.is_empty() && nested_items.is_empty() && blocks.is_empty() && chapters.is_empty()
+        {
+            let ep_name = if !title.is_empty() {
+                title.clone()
+            } else {
+                id.to_string()
+            };
+            lines.push(PlayLine {
+                name: "直播频道".to_string(),
+                episodes: vec![EpisodeItem {
+                    id: id.to_string(),
+                    name: ep_name,
+                    duration: 0,
+                }],
+            });
+            total_eps = 1;
+            if episode_label.is_empty() {
+                episode_label = "直播".to_string();
+            }
+        }
+
         Ok(json!(MediaDetail {
             id: id.to_string(),
             plugin_id: plugin.id,
-            title: str_field(raw.get("title")),
+            title,
             cover,
             desc: str_field(raw.get("desc")),
             author: opt_str_field(raw.get("director").or_else(|| raw.get("author"))),
@@ -651,6 +764,7 @@ impl CoreEngine {
             actors,
             cast,
             seasons,
+            recommendations,
             lines,
             chapters,
             blocks,
@@ -863,8 +977,16 @@ impl CoreEngine {
         id: &str,
         ep_id: &str,
         line: &str,
+        skip_danmaku: bool,
     ) -> Result<Value, (String, String)> {
-        if ep_id.starts_with("http://") || ep_id.starts_with("https://") {
+        let is_live_plugin = {
+            let s = self.store.read();
+            s.state
+                .plugins
+                .iter()
+                .any(|p| p.id == pid && p.manifest.kind == PluginType::Live)
+        };
+        if !is_live_plugin && (ep_id.starts_with("http://") || ep_id.starts_with("https://")) {
             let fmt = if ep_id.to_ascii_lowercase().contains(".m3u8") {
                 "hls"
             } else {
@@ -888,19 +1010,80 @@ impl CoreEngine {
         }
 
         let (plugin, script, dir) = self.load_plugin_bundle(pid)?;
-        let raw = invoke_idj1(
+        let wants_danmaku = !skip_danmaku && plugin.manifest.capabilities.iter().any(|c| c == "danmaku");
+        let play_fut = invoke_idj1(
             plugin.clone(),
             script,
             dir.clone(),
             "play".into(),
             json!({ "id": id, "episodeId": ep_id, "line": line }),
             self.log_sink(),
-        )
-        .await?;
+        );
+        let (raw_res, dm_res) = if wants_danmaku {
+            let dm_arg = json!({
+                "id": id,
+                "seriesId": id,
+                "episodeId": ep_id,
+                "episodeKey": ep_id,
+                "line": line
+            });
+            tokio::join!(play_fut, self.run_danmaku(pid, dm_arg))
+        } else {
+            (play_fut.await, Err(("SKIPPED".to_string(), String::new())))
+        };
+        let raw = match raw_res {
+            Ok(v) => v,
+            Err(e) => {
+                if is_live_plugin
+                    && (ep_id.starts_with("http://") || ep_id.starts_with("https://"))
+                    && is_safe_playback_url(ep_id, false)
+                {
+                    let is_hls = ep_id.to_ascii_lowercase().contains(".m3u8");
+                    let fmt = if is_hls { "hls" } else { "mp4" };
+                    let proxied_url = Some(self.proxy.register_stream(ProxyTicket {
+                        url: ep_id.to_string(),
+                        headers: HashMap::new(),
+                        format: fmt.into(),
+                        cenc_key: None,
+                        strip_fake_header: false,
+                        hls_key_override: None,
+                        hls_key_bytes: None,
+                        inline_manifest: None,
+                        image_transform: None,
+                        direct: plugin.manifest.permissions.prefers_direct(),
+                    }));
+                    return Ok(json!(PlayResult {
+                        streams: vec![StreamItem {
+                            name: "直播源".into(),
+                            url: ep_id.to_string(),
+                            proxied_url,
+                            format: fmt.into(),
+                            headers: HashMap::new(),
+                            key: None,
+                            proxy: None,
+                        }],
+                        subtitles: vec![],
+                        danmaku: vec![],
+                        expires_at: None,
+                        skip_intro_end: None,
+                    }));
+                }
+                return Err(e);
+            }
+        };
 
         let mut streams = Vec::new();
-        if let Some(arr) = raw.get("streams").and_then(|v| v.as_array()) {
-            for s in arr.iter().take(12) {
+        let single_fallback: Vec<Value>;
+        let raw_streams: &[Value] = if let Some(arr) = raw.get("streams").and_then(|v| v.as_array()) {
+            arr.as_slice()
+        } else if !str_field(raw.get("url")).is_empty() {
+            single_fallback = vec![raw.clone()];
+            single_fallback.as_slice()
+        } else {
+            &[]
+        };
+        if !raw_streams.is_empty() {
+            for s in raw_streams.iter().take(12) {
                 let url = str_field(s.get("url"));
                 if url.is_empty() {
                     continue;
@@ -1055,21 +1238,9 @@ impl CoreEngine {
             .unwrap_or_default();
 
         let mut danmaku = parse_danmaku_value(raw.get("danmaku"));
-        // If play() didn't inline danmaku items and the plugin declares `danmaku`, fetch it transparently!
-        if danmaku.is_empty() && plugin.manifest.capabilities.iter().any(|c| c == "danmaku") {
-            if let Ok(dm_val) = self
-                .run_danmaku(
-                    pid,
-                    json!({
-                        "id": id,
-                        "seriesId": id,
-                        "episodeId": ep_id,
-                        "episodeKey": ep_id,
-                        "line": line
-                    }),
-                )
-                .await
-            {
+        // If play() didn't inline danmaku items and we fetched danmaku concurrently, use it transparently!
+        if danmaku.is_empty() {
+            if let Ok(dm_val) = dm_res {
                 danmaku = parse_danmaku_value(Some(&dm_val));
             }
         }
