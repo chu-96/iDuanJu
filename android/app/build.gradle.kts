@@ -7,6 +7,8 @@ plugins {
 val withPython = providers.gradleProperty("idj.python").orNull == "true"
 // Telegram TDLib native engine (precompiled Maven Central AAR, BSL-1.0, NDK android-21 + 16KB aligned). Enabled by default; opt out with -Pidj.tdlib=false.
 val withTdlib = providers.gradleProperty("idj.tdlib").orNull != "false"
+// Third coexisting variant: -Pidj.variant=sou builds app.iduanju.sou named "sou"; default stays the dual build unchanged.
+val isSou = providers.gradleProperty("idj.variant").orNull == "sou"
 if (withPython) apply(plugin = "com.chaquo.python")
 // Android 5.0 (API 21): every bundled library and native .so declares minSdk 21 or lower.
 val MIN_SDK_VERSION = 21
@@ -21,11 +23,12 @@ android {
     namespace = "app.iduanju"
     compileSdk = 35
     defaultConfig {
-        applicationId = "app.iduanju.dual"
+        applicationId = if (isSou) "app.iduanju.sou" else "app.iduanju.dual"
         minSdk = MIN_SDK_VERSION
         targetSdk = 35
         versionCode = 236
-        versionName = "1.0.36-dual"
+        versionName = if (isSou) "1.0.36-sou" else "1.0.36-dual"
+        manifestPlaceholders["appLabel"] = if (isSou) "sou" else "i短剧.双开"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Chaquopy requires an explicit ABI list (each one costs about 17 MB): ARM by default, emulators with
         // -Pidj.abis=arm64-v8a,armeabi-v7a,x86_64. Without Python every ABI of the native dependencies is packaged.
