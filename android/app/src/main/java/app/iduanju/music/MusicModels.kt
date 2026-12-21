@@ -406,6 +406,15 @@ data class MusicSyncMeta(
     val sourceLoggedOutAt: Map<String, Long> = emptyMap(),
 )
 
+/** Persisted music playback session: queue + current index + position, restored on next launch (paused). */
+data class MusicPlaybackState(
+    val queue: List<MusicTrack> = emptyList(),
+    val currentIndex: Int = 0,
+    val positionSec: Double = 0.0,
+    val playModeName: String = "LOOP_ALL",
+    val updatedAtMs: Long = 0L,
+)
+
 class MusicStore(private val ctx: Context) {
     companion object {
         const val FAVORITES_KEY = "stv.music.favorites"
@@ -416,6 +425,7 @@ class MusicStore(private val ctx: Context) {
         const val NAS_KEY = "stv.music.nas"
         const val SETTINGS_KEY = "stv.music.settings"
         const val SYNC_META_KEY = "stv.music.syncMeta"
+        const val PLAYBACK_STATE_KEY = "stv.music.playbackState"
 
         data class MergedMusicState(
             val favorites: List<MusicTrack>,
@@ -1154,6 +1164,22 @@ class MusicStore(private val ctx: Context) {
             return if (mb >= 1024.0) String.format(Locale.US, "%.2f GB", mb / 1024.0)
             else String.format(Locale.US, "%.1f MB", mb)
         }
+
+    fun savePlaybackState(state: MusicPlaybackState) {
+        if (state.queue.isEmpty()) {
+            clearPlaybackState()
+            return
+        }
+        save(PLAYBACK_STATE_KEY, state)
+    }
+
+    fun loadPlaybackState(): MusicPlaybackState? = runCatching {
+        sp.getString(PLAYBACK_STATE_KEY, null)?.let { gson.fromJson(it, MusicPlaybackState::class.java) }
+    }.getOrNull()?.takeIf { it.queue.isNotEmpty() }
+
+    fun clearPlaybackState() {
+        sp.edit().remove(PLAYBACK_STATE_KEY).apply()
+    }
 
     private fun <T> loadList(key: String, type: TypeToken<T>): T? = runCatching {
         sp.getString(key, null)?.let { gson.fromJson<T>(it, type.type) }

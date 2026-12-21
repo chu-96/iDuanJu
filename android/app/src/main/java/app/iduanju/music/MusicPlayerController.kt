@@ -106,6 +106,10 @@ class MusicPlayerController(
     var statusMessage by mutableStateOf<String?>(null)
         private set
     var playMode by mutableStateOf(MusicPlayMode.LOOP_ALL)
+        set(value) {
+            field = value
+            persistPlaybackState()
+        }
     var playbackRate by mutableFloatStateOf(1.0f)
         private set
     var showFullPlayer by mutableStateOf(false)
@@ -164,6 +168,41 @@ class MusicPlayerController(
                 appCtx.registerReceiver(noisyReceiver, filter)
             }
         }
+        restorePlaybackState()
+    }
+
+    /** Restore last session (queue/index/position/play mode) paused; stream resolves on first play press. */
+    private fun restorePlaybackState() {
+        val state = store.loadPlaybackState() ?: return
+        val idx = state.currentIndex.coerceIn(0, state.queue.lastIndex)
+        queue = state.queue
+        currentIndex = idx
+        currentTrack = state.queue[idx]
+        duration = state.queue[idx].duration.coerceAtLeast(1.0)
+        currentTime = state.positionSec.coerceIn(0.0, duration)
+        playMode = runCatching { MusicPlayMode.valueOf(state.playModeName) }.getOrDefault(MusicPlayMode.LOOP_ALL)
+        miniBarDismissed = false
+        isPlaying = false
+    }
+
+    private var lastPersistedAtMs = 0L
+
+    /** Persist queue + index + position so exiting the app no longer loses the playlist/progress. */
+    fun persistPlaybackState(force: Boolean = false, positionSecOverride: Double? = null) {
+        if (queue.isEmpty() || currentTrack == null) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastPersistedAtMs < 4000L) return
+        lastPersistedAtMs = now
+        val pos = positionSecOverride ?: exo?.currentPosition?.takeIf { it >= 0 }?.div(1000.0) ?: currentTime
+        store.savePlaybackState(
+            MusicPlaybackState(
+                queue = queue.take(500),
+                currentIndex = currentIndex.coerceIn(0, queue.lastIndex),
+                positionSec = pos.coerceAtLeast(0.0),
+                playModeName = playMode.name,
+                updatedAtMs = now,
+            )
+        )
     }
 
     private fun ensurePlayer(): ExoPlayer {
@@ -202,6 +241,7 @@ class MusicPlayerController(
                     startPoller()
                 } else {
                     stopPoller()
+                    persistPlaybackState(force = true)
                     val posSec = (p.currentPosition.coerceAtLeast(0L)) / 1000.0
                     if (kotlin.math.abs(currentTime - posSec) >= 0.05) {
                         currentTime = posSec
@@ -329,6 +369,7 @@ class MusicPlayerController(
                     }
                 }
                 if (showFullPlayer) updateActiveLyric(posSec)
+                persistPlaybackState()
                 maybePreResolveNext(posSec)
                 delay(250)
             }
@@ -355,8 +396,15 @@ class MusicPlayerController(
     }
 
     fun togglePlayPause() {
-        val p = exo ?: return
-        if (currentTrack == null) return
+        val track = currentTrack ?: return
+        val p = exo
+        if (p == null || p.mediaItemCount == 0) {
+            // Restored session: resolve stream now and resume at the saved position.
+            AppAudioArbiter.claim(AppAudioArbiter.Owner.MUSIC)
+            miniBarDismissed = false
+            startTrack(track, seekSec = currentTime)
+            return
+        }
         if (p.isPlaying) {
             pauseImmediate()
             AppAudioArbiter.clearPendingResume()
@@ -404,6 +452,7 @@ class MusicPlayerController(
         currentTime = clamped
         exo?.seekTo((clamped * 1000.0).toLong())
         updateActiveLyric(clamped)
+        persistPlaybackState(force = true, positionSecOverride = clamped)
     }
 
     fun switchToAlternative(alt: MusicAlternative) {
@@ -521,6 +570,7 @@ class MusicPlayerController(
         val insertAt = (currentIndex + 1).coerceAtMost(next.size)
         next.add(insertAt, track)
         queue = next
+        persistPlaybackState(force = true)
         statusMessage = "已加入下一首：${track.title}"
     }
 
@@ -539,12 +589,14 @@ class MusicPlayerController(
             duration = 0.0
             showFullPlayer = false
             miniBarDismissed = true
+            store.clearPlaybackState()
             AppAudioArbiter.clearPendingResume()
             runCatching { appCtx.stopService(Intent(appCtx, MusicPlaybackService::class.java)) }
             return
         }
         if (index < currentIndex) {
             currentIndex = (currentIndex - 1).coerceAtLeast(0)
+            persistPlaybackState(force = true)
             return
         }
         if (removingCurrent) {
@@ -557,6 +609,7 @@ class MusicPlayerController(
                 currentTrack = nextTrack
                 currentTime = 0.0
                 duration = nextTrack.duration.coerceAtLeast(1.0)
+                persistPlaybackState(force = true, positionSecOverride = 0.0)
             }
         }
     }
@@ -568,6 +621,7 @@ class MusicPlayerController(
 
     fun dismissMiniBar() {
         pauseImmediate()
+        store.clearPlaybackState()
         miniBarDismissed = true
         AppAudioArbiter.clearPendingResume()
         runCatching { appCtx.stopService(Intent(appCtx, MusicPlaybackService::class.java)) }
@@ -602,13 +656,14 @@ class MusicPlayerController(
         }
     }
 
-    private fun startTrack(track: MusicTrack) {
+    private fun startTrack(track: MusicTrack, seekSec: Double = 0.0, autoPlay: Boolean = true) {
         activeLoadJob?.cancel()
         fadeJob?.cancel()
         previewUpgradedTrackId = null
         currentTrack = track
-        currentTime = 0.0
+        currentTime = seekSec.coerceAtLeast(0.0)
         duration = track.duration.coerceAtLeast(1.0)
+        persistPlaybackState(force = true, positionSecOverride = currentTime)
         lyrics = emptyList()
         activeLyricIndex = 0
         statusMessage = null
@@ -653,7 +708,7 @@ class MusicPlayerController(
             }
 
             if (resolved != null) {
-                loadResolved(resolved, track)
+                loadResolved(resolved, track, seekSec = seekSec, autoPlay = autoPlay)
                 if (!resolved.isCached && !resolved.url.startsWith("file://") && resolved.entitlement == MusicEntitlement.FULL) {
                     backgroundCacheIfEligible(resolved.url, resolved.headers, track)
                 }
@@ -812,6 +867,7 @@ class MusicPlayerController(
             p.pause()
             p.volume = 1f
             isPlaying = false
+            persistPlaybackState(force = true)
         }
     }
 
