@@ -31,6 +31,14 @@ class MainActivity : ComponentActivity() {
             app.iduanju.ui.tv.TvModePrefs.openTvActivity(this)
             return
         }
+        // Music foreground-service notification needs this on Android 13+;
+        // without it Media3 promotion can fail and the system kills the app.
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1003) }
+        }
         enableEdgeToEdge()
         val defaultOrientation = app.iduanju.ui.player.defaultAppOrientation(this)
         if (requestedOrientation != defaultOrientation) runCatching { requestedOrientation = defaultOrientation }

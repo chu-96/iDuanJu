@@ -26,8 +26,8 @@ android {
         applicationId = if (isSou) "app.iduanju.sou" else "app.iduanju.dual"
         minSdk = MIN_SDK_VERSION
         targetSdk = 35
-        versionCode = 237
-        versionName = if (isSou) "1.0.36.1-sou" else "1.0.36.1-dual"
+        versionCode = 238
+        versionName = if (isSou) "1.0.36.2-sou" else "1.0.36.2-dual"
         manifestPlaceholders["appLabel"] = if (isSou) "sou" else "i短剧.双开"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Chaquopy requires an explicit ABI list (each one costs about 17 MB): ARM by default, emulators with

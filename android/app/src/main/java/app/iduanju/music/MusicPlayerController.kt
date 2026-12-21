@@ -31,6 +31,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import app.iduanju.MainActivity
 import app.iduanju.ui.player.DecoderCaps
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,7 +72,16 @@ class MusicPlayerController(
     private val store: MusicStore,
 ) {
     private val appCtx = ctx.applicationContext
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // SupervisorJob alone does not swallow launch exceptions; without a handler
+    // any resolve/lyrics/plugin failure in a launch crashes the whole app.
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e ->
+            if (e !is CancellationException) {
+                isLoading = false
+                statusMessage = "音乐播放出错，已自动恢复"
+            }
+        },
+    )
 
     private val okHttp = OkHttpClient.Builder()
         .proxy(java.net.Proxy.NO_PROXY)
@@ -239,7 +250,7 @@ class MusicPlayerController(
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
                 if (playing) {
-                    runCatching { appCtx.startService(Intent(appCtx, MusicPlaybackService::class.java)) }
+                    runCatching { androidx.core.content.ContextCompat.startForegroundService(appCtx, Intent(appCtx, MusicPlaybackService::class.java)) }
                     startPoller()
                 } else {
                     stopPoller()
@@ -797,7 +808,7 @@ class MusicPlayerController(
         } else if (resolved.entitlement == MusicEntitlement.PREVIEW) {
             statusMessage = "当前歌曲仅返回试听片段，可点「换源」切其他平台或登录账号"
         }
-        runCatching { appCtx.startService(Intent(appCtx, MusicPlaybackService::class.java)) }
+        runCatching { androidx.core.content.ContextCompat.startForegroundService(appCtx, Intent(appCtx, MusicPlaybackService::class.java)) }
     }
 
     fun refreshSignalPathOutput() {
@@ -897,6 +908,7 @@ class MusicPlayerController(
     }
 
     private fun backgroundCacheIfEligible(url: String, headers: Map<String, String>, track: MusicTrack) {
+        // Stream to disk in chunks; never hold a whole Hi-Res track in memory.
         scope.launch(Dispatchers.IO) {
             runCatching {
                 val b = Request.Builder().url(url)
@@ -906,10 +918,7 @@ class MusicPlayerController(
                     val body = resp.body ?: return@launch
                     val len = body.contentLength()
                     if (len > 45L * 1024L * 1024L) return@launch
-                    val bytes = body.bytes()
-                    if (bytes.size <= 45 * 1024 * 1024) {
-                        store.cacheAudioBytesOffMain(bytes, track, url)
-                    }
+                    store.cacheAudioStreamOffMain(body.byteStream(), track, url, 45L * 1024L * 1024L)
                 }
             }
         }

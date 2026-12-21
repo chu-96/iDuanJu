@@ -1322,7 +1322,7 @@ fun MusicNowPlayingOverlay(
                 },
                 text = {
                     LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        itemsIndexed(player.queue, key = { _, t -> t.id }) { idx, qTrack ->
+                        itemsIndexed(player.queue, key = { idx, t -> "q-$idx-${t.id}" }) { idx, qTrack ->
                             val cur = idx == player.currentIndex
                             val dismissState = rememberSwipeToDismissBoxState(
                                 confirmValueChange = { value ->
@@ -2079,7 +2079,7 @@ private fun CodaLyricsStage(
                 contentPadding = PaddingValues(horizontal = hPad, vertical = 130.dp),
                 verticalArrangement = Arrangement.spacedBy(if (isLargeSplit) 24.dp else 20.dp),
             ) {
-                itemsIndexed(lyrics, key = { _, l -> l.id }) { idx, line ->
+                itemsIndexed(lyrics, key = { idx, l -> "lrc-$idx-${l.id}" }) { idx, line ->
                     val signedDist = idx - activeIndex
                     val absDist = abs(signedDist)
                     val isCurrent = absDist == 0

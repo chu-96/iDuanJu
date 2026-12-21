@@ -1115,6 +1115,52 @@ class MusicStore(private val ctx: Context) {
         }
     }
 
+    /** Streams audio to the cache file with a hard size cap; only the header is held in memory. */
+    fun cacheAudioStreamOffMain(input: java.io.InputStream, track: MusicTrack, sourceUrl: String?, maxBytes: Long) {
+        runCatching {
+            val tmp = File(cacheDir, cacheStem(track) + ".part")
+            var total = 0L
+            val header = ByteArray(16)
+            var headerLen = 0
+            input.use { ins ->
+                tmp.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = ins.read(buf)
+                        if (n <= 0) break
+                        total += n
+                        if (total > maxBytes) {
+                            tmp.delete()
+                            return
+                        }
+                        if (headerLen < header.size) {
+                            val take = minOf(header.size - headerLen, n)
+                            System.arraycopy(buf, 0, header, headerLen, take)
+                            headerLen += take
+                        }
+                        out.write(buf, 0, n)
+                    }
+                }
+            }
+            if (total < 16_000L) { tmp.delete(); return }
+            val ext = detectAudioExtension(header.copyOf(headerLen), sourceUrl)
+            if (ext == null) { tmp.delete(); return }
+            val stem = cacheStem(track)
+            for (oldExt in listOf("flac", "wav", "m4a", "mp3", "aac")) {
+                if (oldExt != ext) File(cacheDir, "$stem.$oldExt").takeIf { it.exists() }?.delete()
+            }
+            val dest = File(cacheDir, "$stem.$ext")
+            if (dest.exists()) dest.delete()
+            if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
+            evictCacheIfNeeded(settings.maxCacheMB)
+        }
+        val (count, totalBytes) = computeCacheStatsOffMain()
+        ioScope.launch(Dispatchers.Main) {
+            cachedCount = count
+            cacheBytes = totalBytes
+        }
+    }
+
     fun cacheAudioBytes(bytes: ByteArray, track: MusicTrack, sourceUrl: String? = null) {
         ioScope.launch { cacheAudioBytesOffMain(bytes, track, sourceUrl) }
     }
