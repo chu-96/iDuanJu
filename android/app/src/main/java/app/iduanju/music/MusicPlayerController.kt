@@ -105,9 +105,11 @@ class MusicPlayerController(
         private set
     var statusMessage by mutableStateOf<String?>(null)
         private set
-    var playMode by mutableStateOf(MusicPlayMode.LOOP_ALL)
+    private val playModeState = mutableStateOf(MusicPlayMode.LOOP_ALL)
+    var playMode: MusicPlayMode
+        get() = playModeState.value
         set(value) {
-            field = value
+            playModeState.value = value
             persistPlaybackState()
         }
     var playbackRate by mutableFloatStateOf(1.0f)
@@ -133,6 +135,7 @@ class MusicPlayerController(
     private var failureRetryCount = 0
     private var previewUpgradedTrackId: String? = null
 
+    private var lastPersistedAtMs = 0L
     private var exo: ExoPlayer? = null
     internal var mediaSession: MediaSession? = null
         private set
@@ -185,7 +188,6 @@ class MusicPlayerController(
         isPlaying = false
     }
 
-    private var lastPersistedAtMs = 0L
 
     /** Persist queue + index + position so exiting the app no longer loses the playlist/progress. */
     fun persistPlaybackState(force: Boolean = false, positionSecOverride: Double? = null) {
