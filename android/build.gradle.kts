@@ -9,3 +9,23 @@ plugins {
     // Embedded CPython for TVBox Python sites; only applied to :app with -Pidj.python=true.
     id("com.chaquo.python") version "15.0.1" apply false
 }
+
+// TEMP DIAGNOSTIC (remove after merge38 build is green): push failure details to ci-log branch.
+gradle.taskGraph.afterTask {
+    val state = this.state
+    if (state.failure != null) {
+        runCatching {
+            val f = rootProject.file("../ci-failure.txt")
+            val sw = java.io.StringWriter()
+            state.failure!!.printStackTrace(java.io.PrintWriter(sw))
+            f.writeText("task=${path}\n" + sw.toString())
+            val dir = rootProject.projectDir.parentFile
+            fun sh(vararg cmd: String) { ProcessBuilder(*cmd).directory(dir).redirectErrorStream(true).start().waitFor() }
+            sh("git", "config", "user.email", "ci@local"); sh("git", "config", "user.name", "ci")
+            sh("git", "checkout", "-B", "ci-log")
+            sh("git", "add", "ci-failure.txt")
+            sh("git", "commit", "-m", "ci failure log [skip ci]")
+            sh("git", "push", "-f", "origin", "ci-log")
+        }
+    }
+}
