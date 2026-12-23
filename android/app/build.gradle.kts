@@ -16,9 +16,13 @@ val MIN_SDK_VERSION = 21
 android {
     // Local color-bar fixture is Debug-only; no sample media is added to a Release artifact.
     sourceSets.getByName("debug").assets.srcDir("../../STVTests/Fixtures")
+    sourceSets.getByName("debug").assets.srcDir("../../examples/plugins")
     // Exact user collection supplied locally for native QA, never bundled in a release APK.
     sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("generated/novel-qa-assets"))
     sourceSets.getByName("androidTest").assets.srcDir("../../STVTests/Fixtures")
+    sourceSets.getByName("androidTest").assets.srcDir("../../examples/plugins/rss-demo")
+    sourceSets.getByName("androidTest").assets.srcDir("../../shared/rss")
+    sourceSets.getByName("androidTest").assets.srcDir("../../examples/plugins")
 
     namespace = "app.iduanju"
     compileSdk = 35
@@ -26,9 +30,11 @@ android {
         applicationId = if (isSou) "app.iduanju.sou" else "app.iduanju.dual"
         minSdk = MIN_SDK_VERSION
         targetSdk = 35
-        versionCode = 238
-        versionName = if (isSou) "1.0.36.2-sou" else "1.0.36.2-dual"
+        versionCode = 239
+        versionName = if (isSou) "1.0.38-sou" else "1.0.38-dual"
         manifestPlaceholders["appLabel"] = if (isSou) "sou" else "i短剧.双开"
+        // sou-only music crash fix (1.0.36.2); dual keeps 1.0.36.1 music behavior
+        buildConfigField("boolean", "MUSIC_CRASH_FIX", isSou.toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Chaquopy requires an explicit ABI list (each one costs about 17 MB): ARM by default, emulators with
         // -Pidj.abis=arm64-v8a,armeabi-v7a,x86_64. Without Python every ABI of the native dependencies is packaged.
@@ -151,6 +157,7 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.work:work-runtime-ktx:2.10.3")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-effect:1.5.1")
@@ -180,6 +187,9 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("net.sf.kxml:kxml2:2.3.0")
+    // JVM 字体镜像 fallback 单测（ReaderFontDownloadTest）用，与 core 的 testImplementation 版本一致
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
