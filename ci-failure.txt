@@ -29,6 +29,37 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:com
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:111)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
+	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
+	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
+	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:46)
+	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
+	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:263)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
+	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
@@ -158,6 +189,37 @@ Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionExcept
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:111)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
+	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
+	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
+	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:46)
+	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
+	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:263)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
+	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
+	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
@@ -194,9 +256,7 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:132)
 	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:164)
 	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:133)
-	at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572)
-	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
-	... 5 more
+	... 7 more
 
 == /home/runner/work/iDuanJu/iDuanJu/android/app/build/kotlinToolingMetadata/kotlin-tooling-metadata.json
 {
@@ -224,107 +284,93 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
   ]
 }
 == /home/runner/.gradle/daemon/8.11.1/daemon-2259.out.log
-Workers.kt:76)
-	at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:63)
-	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:66)
-	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:62)
-	at org.gradle.internal.classloader.ClassLoaderUtils.executeInClassloader(ClassLoaderUtils.java:100)
-	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.lambda$execute$0(NoIsolationWorkerFactory.java:62)
-	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:44)
-	at org.gradle.workers.internal.AbstractWorker$1.call(AbstractWorker.java:41)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:209)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:204)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:66)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:166)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:59)
-	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:53)
-	at org.gradle.workers.internal.AbstractWorker.executeWrappedInBuildOperation(AbstractWorker.java:41)
-	at org.gradle.workers.internal.NoIsolationWorkerFactory$1.execute(NoIsolationWorkerFactory.java:59)
-	at org.gradle.workers.internal.DefaultWorkerExecutor.lambda$submitWork$0(DefaultWorkerExecutor.java:174)
-	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runExecution(DefaultConditionalExecutionQueue.java:194)
-	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.access$700(DefaultConditionalExecutionQueue.java:127)
-	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner$1.run(DefaultConditionalExecutionQueue.java:169)
-	at org.gradle.internal.Factories$1.create(Factories.java:31)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:263)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
-	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:132)
-	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.runBatch(DefaultConditionalExecutionQueue.java:164)
-	at org.gradle.internal.work.DefaultConditionalExecutionQueue$ExecutionRunner.run(DefaultConditionalExecutionQueue.java:133)
-	... 2 more
-
-
-Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
-
-You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
-
-For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-
-BUILD FAILED in 1m 41s
-54 actionable tasks: 54 executed
-2026-12-23T09:55:42.500+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.ExecuteBuild] The daemon has finished executing the build.
-2026-12-23T09:55:42.510+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] daemon is running. Sleeping until state changes.
-2026-12-23T09:55:42.510+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] Command execution: finished waiting for DaemonCommandExecution[command = Build{id=b398d252-945e-42cb-86f6-92de59873025, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}, connection = DefaultDaemonConnection: socket connection from /127.0.0.1:37019 to /127.0.0.1:49222]. Result org.gradle.launcher.daemon.server.DaemonStateCoordinator@56f839c9 with state Busy
-2026-12-23T09:55:42.511+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] Command execution: completed DaemonCommandExecution[command = Build{id=b398d252-945e-42cb-86f6-92de59873025, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}, connection = DefaultDaemonConnection: socket connection from /127.0.0.1:37019 to /127.0.0.1:49222]
-2026-12-23T09:55:42.511+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] resetting idle timer
-2026-12-23T09:55:42.511+0000 [INFO] [org.gradle.launcher.daemon.server.DaemonRegistryUpdater] Marking the daemon as idle, address: [b6d559d3-1a3d-4526-96ac-b86bb8a4fe81 port:37019, addresses:[localhost/127.0.0.1]]
-2026-12-23T09:55:42.511+0000 [DEBUG] [org.gradle.launcher.daemon.registry.PersistentDaemonRegistry] Marking busy by address: [b6d559d3-1a3d-4526-96ac-b86bb8a4fe81 port:37019, addresses:[localhost/127.0.0.1]]
-2026-12-23T09:55:42.511+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire exclusive lock on daemon addresses registry.
-2026-12-23T09:55:42.511+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
-2026-12-23T09:55:42.511+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
-2026-12-23T09:55:42.512+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] daemon is running. Sleeping until state changes.
-2026-12-23T09:55:42.512+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.ReturnResult] Daemon is dispatching the build result: Success[value=org.gradle.launcher.exec.BuildActionResult@1b284fc9]
-2026-12-23T09:55:42.512+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 28: dispatching Success[value=org.gradle.launcher.exec.BuildActionResult@1b284fc9]
-2026-12-23T09:55:42.520+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.CleanUpVirtualFileSystemAfterBuild] Cleaning virtual file system after build finished
-2026-12-23T09:55:42.525+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultIncomingConnectionHandler] Finishing executing command: Build{id=b398d252-945e-42cb-86f6-92de59873025, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}
-2026-12-23T09:55:42.542+0000 [DEBUG] [org.gradle.internal.watch.registry.impl.NonHierarchicalFileWatcherUpdater] Watching 556 directories to track changes
-2026-12-23T09:55:42.580+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 29: received class org.gradle.launcher.daemon.protocol.CloseInput
-2026-12-23T09:55:42.580+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultDaemonConnection] thread 29: Received IO message from client: org.gradle.launcher.daemon.protocol.CloseInput@1ff3a0c5
-2026-12-23T09:55:42.580+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 29: received class org.gradle.launcher.daemon.protocol.Finished
-2026-12-23T09:55:42.580+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultDaemonConnection] thread 29: Received non-IO message from client: org.gradle.launcher.daemon.protocol.Finished@2225174a
-2026-12-23T09:55:42.580+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultIncomingConnectionHandler] Received finished message: org.gradle.launcher.daemon.protocol.Finished@2225174a
-2026-12-23T09:55:42.580+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 28: stopping connection
-2026-12-23T09:55:42.580+0000 [DEBUG] [org.gradle.internal.remote.internal.inet.SocketConnection] Discarding EOFException: java.io.EOFException
-2026-12-23T09:55:42.580+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 29: received null
-2026-12-23T09:55:42.580+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultDaemonConnection] thread 29: Received end-of-input from client.
-2026-12-23T09:55:42.583+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 28: stopping connection
-2026-12-23T09:55:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
-2026-12-23T09:55:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
-2026-12-23T09:55:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
-2026-12-23T09:55:52.040+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
-2026-12-23T09:55:52.040+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
-2026-12-23T09:55:52.040+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
-2026-12-23T09:56:02.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
-2026-12-23T09:56:02.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
-2026-12-23T09:56:02.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
-2026-12-23T09:56:02.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
-2026-12-23T09:56:02.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
-2026-12-23T09:56:02.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
-2026-12-23T09:56:02.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
-2026-12-23T09:56:02.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
-2026-12-23T09:56:02.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
-2026-12-23T09:56:03.341+0000 [DEBUG] [org.gradle.internal.remote.internal.inet.TcpIncomingConnector] Accepted connection from /127.0.0.1:41220 to /127.0.0.1:37019.
-2026-12-23T09:56:03.351+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 151: received class org.gradle.launcher.daemon.protocol.Build
-2026-12-23T09:56:03.351+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultDaemonConnection] thread 151: Received non-IO message from client: Build{id=3d07f79d-0af9-4b24-9ffc-197118890cb9, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}
-2026-12-23T09:56:03.352+0000 [INFO] [org.gradle.launcher.daemon.server.DefaultIncomingConnectionHandler] Received command: Build{id=3d07f79d-0af9-4b24-9ffc-197118890cb9, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}.
-2026-12-23T09:56:03.352+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultIncomingConnectionHandler] Starting executing command: Build{id=3d07f79d-0af9-4b24-9ffc-197118890cb9, currentDir=/home/runner/work/iDuanJu/iDuanJu/android} with connection: socket connection from /127.0.0.1:37019 to /127.0.0.1:41220.
-2026-12-23T09:56:03.352+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] Command execution: started DaemonCommandExecution[command = Build{id=3d07f79d-0af9-4b24-9ffc-197118890cb9, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}, connection = DefaultDaemonConnection: socket connection from /127.0.0.1:37019 to /127.0.0.1:41220] after 0.34735 minutes of idle
-2026-12-23T09:56:03.352+0000 [INFO] [org.gradle.launcher.daemon.server.DaemonRegistryUpdater] Marking the daemon as busy, address: [b6d559d3-1a3d-4526-96ac-b86bb8a4fe81 port:37019, addresses:[localhost/127.0.0.1]]
-2026-12-23T09:56:03.352+0000 [DEBUG] [org.gradle.launcher.daemon.registry.PersistentDaemonRegistry] Marking busy by address: [b6d559d3-1a3d-4526-96ac-b86bb8a4fe81 port:37019, addresses:[localhost/127.0.0.1]]
-2026-12-23T09:56:03.352+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire exclusive lock on daemon addresses registry.
-2026-12-23T09:56:03.353+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
-2026-12-23T09:56:03.353+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
-2026-12-23T09:56:03.353+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] resetting idle timer
-2026-12-23T09:56:03.353+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] daemon is running. Sleeping until state changes.
-2026-12-23T09:56:03.353+0000 [INFO] [org.gradle.launcher.daemon.server.exec.StartBuildOrRespondWithBusy] Daemon is about to start building Build{id=3d07f79d-0af9-4b24-9ffc-197118890cb9, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}. Dispatching build started information...
-2026-12-23T09:56:03.353+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 31: dispatching org.gradle.launcher.daemon.protocol.BuildStarted@75d2ea43
-2026-12-23T09:56:03.354+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.EstablishBuildEnvironment] Configuring env variables: [PATH, GITHUB_REPOSITORY_OWNER, GRADLE_BUILD_ACTION_SETUP_COMPLETED, PKG_CONFIG_PATH, SWIFT_PATH, Python3_ROOT_DIR, GITHUB_REPOSITORY_ID, DEVELOCITY_INJECTION_CUSTOM_VALUE, CHROMEWEBDRIVER, GITHUB_ARTIFACTS, ACTIONS_ORCHESTRATION_ID, GITHUB_RUN_NUMBER, ANDROID_HOME, GITHUB_RETENTION_DAYS, GITHUB_WORKSPACE, GITHUB_API_URL, GOROOT_1_26_X64, LD_LIBRARY_PATH, GITHUB_RUN_ATTEMPT, USE_BAZEL_FALLBACK_VERSION, PWD, GITHUB_JOB, GITHUB_ACTIONS, DOTNET_MULTILEVEL_LOOKUP, HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS, RUNNER_ENVIRONMENT, ANDROID_NDK, Python2_ROOT_DIR, GITHUB_ENV, GITHUB_EVENT_PATH, GITHUB_DEPENDENCY_GRAPH_ENABLED, GITHUB_REF_TYPE, GITHUB_ACTOR_ID, SHLVL, RUNNER_TOOL_CACHE, GITHUB_SERVER_URL, JAVA_HOME, GITHUB_REF, MEMORY_PRESSURE_WATCH, RUNNER_NAME, BOOTSTRAP_HASKELL_NONINTERACTIVE, GRADLE_HOME, ANT_HOME, ANDROID_KEYSTORE_PATH, GRADLE_USER_HOME, GITHUB_OUTPUT, JAVA_HOME_17_X64, GITHUB_STEP_SUMMARY, GITHUB_REPOSITORY, GITHUB_ACTION_REF, ANDROID_KEYSTORE_PASSWORD, _, AZURE_EXTENSION_DIR, DEVELOCITY_INJECTION_INIT_SCRIPT_NAME, CI, DOTNET_SKIP_FIRST_TIME_EXPERIENCE, RUNNER_ARCH, GITHUB_SHA, ImageOS, JAVA_HOME_25_X64, ImageVersion, ACCEPT_EULA, pythonLocation, RUNNER_TRACKING_ID, RUNNER_WORKSPACE, INVOCATION_ID, GITHUB_REF_PROTECTED, EDGEWEBDRIVER, GITHUB_WORKFLOW, GOROOT_1_27_X64, CONDA, GRADLE_BUILD_ACTION_CACHE_RESTORED, SELENIUM_JAR_PATH, PSModulePath, GITHUB_BASE_REF, PIPX_HOME, GITHUB_ARTIFACTS_LIST, JOURNAL_STREAM, GITHUB_WORKFLOW_SHA, GITHUB_PATH, ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE, GITHUB_EVENT_NAME, LOGNAME, GITHUB_TRIGGERING_ACTOR, CHROME_BIN, SHELL, AGENT_TOOLSDIRECTORY, GOROOT_1_25_X64, Python_ROOT_DIR, ANDROID_NDK_HOME, ANDROID_NDK_ROOT, VCPKG_INSTALLATION_ROOT, GITHUB_GRAPHQL_URL, ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED, GRADLE_ACTION_ID, ENABLE_RUNNER_TRACING, JAVA_HOME_21_X64, DOTNET_NOLOGO, RUNNER_OS, GITHUB_WORKFLOW_REF, DEBIAN_FRONTEND, POWERSHELL_DISTRIBUTION_CHANNEL, GITHUB_ACTION, GITHUB_ACTOR, SYSTEMD_EXEC_PID, PIPX_BIN_DIR, MEMORY_PRESSURE_WRITE, HCA_CLOUD_PROVIDER, JAVA_HOME_8_X64, GECKOWEBDRIVER, LANG, GITHUB_REPOSITORY_OWNER_ID, GHCUP_INSTALL_BASE_PREFIX, GITHUB_STATE, GITHUB_REF_NAME, NVM_DIR, ANDROID_NDK_LATEST_HOME, GITHUB_ACTION_REPOSITORY, HOMEBREW_NO_AUTO_UPDATE, ANDROID_SDK_ROOT, GITHUB_RUN_ID, USER, XDG_CONFIG_HOME, RUNNER_TEMP, GITHUB_HEAD_REF, JAVA_HOME_11_X64, XDG_RUNTIME_DIR, HOME]
-2026-12-23T09:56:03.355+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.LogToClient] About to start relaying all logs to the client via the connection.
-2026-12-23T09:56:03.355+0000 [INFO] [org.gradle.launcher.daemon.server.exec.LogToClient] The client will now receive all logging from the daemon (pid: 2259). The daemon log file: /home/runner/.gradle/daemon/8.11.1/daemon-2259.out.log
-2026-12-23T09:56:03.356+0000 [INFO] [org.gradle.launcher.daemon.server.exec.LogAndCheckHealth] Starting 2nd build in daemon [uptime: 2 mins 1.468 secs, performance: 98%, GC rate: 0.00/s, heap usage: 0% of 4 GiB]
-2026-12-23T09:56:03.357+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.ExecuteBuild] The daemon has started executing the build.
-2026-12-23T09:56:03.357+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.ExecuteBuild] Executing build with daemon context: DefaultDaemonContext[uid=2a0326e7-2673-4bc2-b7cc-d7f7a0555930,javaHome=/usr/lib/jvm/temurin-21-jdk-amd64,javaVersion=21,javaVendor=Eclipse Adoptium,daemonRegistryDir=/home/runner/.gradle/daemon,pid=2259,idleTimeout=10800000,priority=NORMAL,applyInstrumentationAgent=true,nativeServicesMode=ENABLED,daemonOpts=-Xmx4g,-Dfile.encoding=UTF-8,-Duser.country,-Duser.language=en,-Duser.variant]
-Caught exception: Already watching path: /home/runner/work/iDuanJu/iDuanJu/android/app/build/python/env/release/lib64/python3.11/site-packages/_distutils_hack
+andExecution[command = Build{id=3d07f79d-0af9-4b24-9ffc-197118890cb9, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}, connection = DefaultDaemonConnection: socket connection from /127.0.0.1:37019 to /127.0.0.1:41220]. Result org.gradle.launcher.daemon.server.DaemonStateCoordinator@56f839c9 with state Busy
+2026-12-23T09:56:19.150+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] daemon is running. Sleeping until state changes.
+2026-12-23T09:56:19.150+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] Command execution: completed DaemonCommandExecution[command = Build{id=3d07f79d-0af9-4b24-9ffc-197118890cb9, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}, connection = DefaultDaemonConnection: socket connection from /127.0.0.1:37019 to /127.0.0.1:41220]
+2026-12-23T09:56:19.150+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] resetting idle timer
+2026-12-23T09:56:19.150+0000 [INFO] [org.gradle.launcher.daemon.server.DaemonRegistryUpdater] Marking the daemon as idle, address: [b6d559d3-1a3d-4526-96ac-b86bb8a4fe81 port:37019, addresses:[localhost/127.0.0.1]]
+2026-12-23T09:56:19.151+0000 [DEBUG] [org.gradle.launcher.daemon.registry.PersistentDaemonRegistry] Marking busy by address: [b6d559d3-1a3d-4526-96ac-b86bb8a4fe81 port:37019, addresses:[localhost/127.0.0.1]]
+2026-12-23T09:56:19.151+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire exclusive lock on daemon addresses registry.
+2026-12-23T09:56:19.151+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:19.151+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:19.151+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.ReturnResult] Daemon is dispatching the build result: Success[value=org.gradle.launcher.exec.BuildActionResult@16fe8a9c]
+2026-12-23T09:56:19.151+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 28: dispatching Success[value=org.gradle.launcher.exec.BuildActionResult@16fe8a9c]
+2026-12-23T09:56:19.152+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] daemon is running. Sleeping until state changes.
+2026-12-23T09:56:19.156+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.CleanUpVirtualFileSystemAfterBuild] Cleaning virtual file system after build finished
+2026-12-23T09:56:19.156+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultIncomingConnectionHandler] Finishing executing command: Build{id=3d07f79d-0af9-4b24-9ffc-197118890cb9, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}
+2026-12-23T09:56:19.197+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 151: received class org.gradle.launcher.daemon.protocol.CloseInput
+2026-12-23T09:56:19.197+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultDaemonConnection] thread 151: Received IO message from client: org.gradle.launcher.daemon.protocol.CloseInput@61c0e526
+2026-12-23T09:56:19.199+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 151: received class org.gradle.launcher.daemon.protocol.Finished
+2026-12-23T09:56:19.200+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultDaemonConnection] thread 151: Received non-IO message from client: org.gradle.launcher.daemon.protocol.Finished@6f07076e
+2026-12-23T09:56:19.200+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultIncomingConnectionHandler] Received finished message: org.gradle.launcher.daemon.protocol.Finished@6f07076e
+2026-12-23T09:56:19.201+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 28: stopping connection
+2026-12-23T09:56:19.201+0000 [DEBUG] [org.gradle.internal.remote.internal.inet.SocketConnection] Discarding EOFException: java.io.EOFException
+2026-12-23T09:56:19.201+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 151: received null
+2026-12-23T09:56:19.201+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultDaemonConnection] thread 151: Received end-of-input from client.
+2026-12-23T09:56:19.201+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 28: stopping connection
+2026-12-23T09:56:22.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:22.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:22.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:22.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:22.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:22.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:26.045+0000 [DEBUG] [sun.rmi.transport.tcp] RMI TCP Connection(7)-127.0.0.1: (port 42337) connection closed
+2026-12-23T09:56:26.045+0000 [DEBUG] [sun.rmi.transport.tcp] RMI TCP Connection(7)-127.0.0.1: close connection, socket: Socket[addr=/127.0.0.1,port=46586,localport=42337]
+2026-12-23T09:56:26.045+0000 [DEBUG] [sun.rmi.transport.tcp] RMI TCP Connection(7)-127.0.0.1: socket close: Socket[addr=/127.0.0.1,port=46586,localport=42337]
+2026-12-23T09:56:32.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:32.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:32.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:32.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:32.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:32.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:32.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:32.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:32.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:34.283+0000 [DEBUG] [sun.rmi.transport.tcp] RMI Scheduler(0): close connection, socket: Socket[addr=localhost/127.0.0.1,port=17899,localport=33928]
+2026-12-23T09:56:34.285+0000 [DEBUG] [sun.rmi.transport.tcp] RMI Scheduler(0): close connection, socket: Socket[addr=localhost/127.0.0.1,port=17899,localport=33940]
+2026-12-23T09:56:34.296+0000 [DEBUG] [sun.rmi.transport.tcp] RMI TCP Connection(6)-127.0.0.1: (port 42337) connection closed
+2026-12-23T09:56:34.296+0000 [DEBUG] [sun.rmi.transport.tcp] RMI TCP Connection(6)-127.0.0.1: close connection, socket: Socket[addr=/127.0.0.1,port=46574,localport=42337]
+2026-12-23T09:56:34.296+0000 [DEBUG] [sun.rmi.transport.tcp] RMI TCP Connection(6)-127.0.0.1: socket close: Socket[addr=/127.0.0.1,port=46574,localport=42337]
+2026-12-23T09:56:42.038+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:42.038+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:42.038+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:42.038+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:42.038+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:42.038+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:42.038+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:42.038+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:42.038+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire shared lock on daemon addresses registry.
+2026-12-23T09:56:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:52.039+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:59.667+0000 [DEBUG] [org.gradle.internal.remote.internal.inet.TcpIncomingConnector] Accepted connection from /127.0.0.1:47460 to /127.0.0.1:37019.
+2026-12-23T09:56:59.677+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 216: received class org.gradle.launcher.daemon.protocol.Build
+2026-12-23T09:56:59.678+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultDaemonConnection] thread 216: Received non-IO message from client: Build{id=ef4e1f61-a1a5-4f46-8e9b-de2a8489a06b, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}
+2026-12-23T09:56:59.678+0000 [INFO] [org.gradle.launcher.daemon.server.DefaultIncomingConnectionHandler] Received command: Build{id=ef4e1f61-a1a5-4f46-8e9b-de2a8489a06b, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}.
+2026-12-23T09:56:59.678+0000 [DEBUG] [org.gradle.launcher.daemon.server.DefaultIncomingConnectionHandler] Starting executing command: Build{id=ef4e1f61-a1a5-4f46-8e9b-de2a8489a06b, currentDir=/home/runner/work/iDuanJu/iDuanJu/android} with connection: socket connection from /127.0.0.1:37019 to /127.0.0.1:47460.
+2026-12-23T09:56:59.678+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] Command execution: started DaemonCommandExecution[command = Build{id=ef4e1f61-a1a5-4f46-8e9b-de2a8489a06b, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}, connection = DefaultDaemonConnection: socket connection from /127.0.0.1:37019 to /127.0.0.1:47460] after 0.67545 minutes of idle
+2026-12-23T09:56:59.678+0000 [INFO] [org.gradle.launcher.daemon.server.DaemonRegistryUpdater] Marking the daemon as busy, address: [b6d559d3-1a3d-4526-96ac-b86bb8a4fe81 port:37019, addresses:[localhost/127.0.0.1]]
+2026-12-23T09:56:59.678+0000 [DEBUG] [org.gradle.launcher.daemon.registry.PersistentDaemonRegistry] Marking busy by address: [b6d559d3-1a3d-4526-96ac-b86bb8a4fe81 port:37019, addresses:[localhost/127.0.0.1]]
+2026-12-23T09:56:59.678+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Waiting to acquire exclusive lock on daemon addresses registry.
+2026-12-23T09:56:59.679+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Lock acquired on daemon addresses registry.
+2026-12-23T09:56:59.679+0000 [DEBUG] [org.gradle.cache.internal.DefaultFileLockManager] Releasing lock on daemon addresses registry.
+2026-12-23T09:56:59.679+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] resetting idle timer
+2026-12-23T09:56:59.679+0000 [DEBUG] [org.gradle.launcher.daemon.server.DaemonStateCoordinator] daemon is running. Sleeping until state changes.
+2026-12-23T09:56:59.679+0000 [INFO] [org.gradle.launcher.daemon.server.exec.StartBuildOrRespondWithBusy] Daemon is about to start building Build{id=ef4e1f61-a1a5-4f46-8e9b-de2a8489a06b, currentDir=/home/runner/work/iDuanJu/iDuanJu/android}. Dispatching build started information...
+2026-12-23T09:56:59.679+0000 [DEBUG] [org.gradle.launcher.daemon.server.SynchronizedDispatchConnection] thread 31: dispatching org.gradle.launcher.daemon.protocol.BuildStarted@79b147c6
+2026-12-23T09:56:59.679+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.EstablishBuildEnvironment] Configuring env variables: [PATH, GITHUB_REPOSITORY_OWNER, GRADLE_BUILD_ACTION_SETUP_COMPLETED, PKG_CONFIG_PATH, SWIFT_PATH, Python3_ROOT_DIR, GITHUB_REPOSITORY_ID, DEVELOCITY_INJECTION_CUSTOM_VALUE, CHROMEWEBDRIVER, GITHUB_ARTIFACTS, ACTIONS_ORCHESTRATION_ID, GITHUB_RUN_NUMBER, ANDROID_HOME, GITHUB_RETENTION_DAYS, GITHUB_WORKSPACE, GITHUB_API_URL, GOROOT_1_26_X64, LD_LIBRARY_PATH, GITHUB_RUN_ATTEMPT, USE_BAZEL_FALLBACK_VERSION, PWD, GITHUB_JOB, GITHUB_ACTIONS, DOTNET_MULTILEVEL_LOOKUP, HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS, RUNNER_ENVIRONMENT, ANDROID_NDK, Python2_ROOT_DIR, GITHUB_ENV, GITHUB_EVENT_PATH, GITHUB_DEPENDENCY_GRAPH_ENABLED, GITHUB_REF_TYPE, GITHUB_ACTOR_ID, SHLVL, RUNNER_TOOL_CACHE, GITHUB_SERVER_URL, JAVA_HOME, GITHUB_REF, MEMORY_PRESSURE_WATCH, RUNNER_NAME, BOOTSTRAP_HASKELL_NONINTERACTIVE, GRADLE_HOME, ANT_HOME, ANDROID_KEYSTORE_PATH, GRADLE_USER_HOME, GITHUB_OUTPUT, JAVA_HOME_17_X64, GITHUB_STEP_SUMMARY, GITHUB_REPOSITORY, GITHUB_ACTION_REF, ANDROID_KEYSTORE_PASSWORD, _, AZURE_EXTENSION_DIR, DEVELOCITY_INJECTION_INIT_SCRIPT_NAME, CI, DOTNET_SKIP_FIRST_TIME_EXPERIENCE, RUNNER_ARCH, GITHUB_SHA, ImageOS, JAVA_HOME_25_X64, ImageVersion, ACCEPT_EULA, pythonLocation, RUNNER_TRACKING_ID, RUNNER_WORKSPACE, INVOCATION_ID, GITHUB_REF_PROTECTED, EDGEWEBDRIVER, GITHUB_WORKFLOW, GOROOT_1_27_X64, CONDA, GRADLE_BUILD_ACTION_CACHE_RESTORED, SELENIUM_JAR_PATH, PSModulePath, GITHUB_BASE_REF, PIPX_HOME, GITHUB_ARTIFACTS_LIST, JOURNAL_STREAM, GITHUB_WORKFLOW_SHA, GITHUB_PATH, ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE, GITHUB_EVENT_NAME, LOGNAME, GITHUB_TRIGGERING_ACTOR, CHROME_BIN, SHELL, AGENT_TOOLSDIRECTORY, GOROOT_1_25_X64, Python_ROOT_DIR, ANDROID_NDK_HOME, ANDROID_NDK_ROOT, VCPKG_INSTALLATION_ROOT, GITHUB_GRAPHQL_URL, ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED, GRADLE_ACTION_ID, ENABLE_RUNNER_TRACING, JAVA_HOME_21_X64, DOTNET_NOLOGO, RUNNER_OS, GITHUB_WORKFLOW_REF, DEBIAN_FRONTEND, POWERSHELL_DISTRIBUTION_CHANNEL, GITHUB_ACTION, GITHUB_ACTOR, SYSTEMD_EXEC_PID, PIPX_BIN_DIR, MEMORY_PRESSURE_WRITE, HCA_CLOUD_PROVIDER, JAVA_HOME_8_X64, GECKOWEBDRIVER, LANG, GITHUB_REPOSITORY_OWNER_ID, GHCUP_INSTALL_BASE_PREFIX, GITHUB_STATE, GITHUB_REF_NAME, NVM_DIR, ANDROID_NDK_LATEST_HOME, GITHUB_ACTION_REPOSITORY, HOMEBREW_NO_AUTO_UPDATE, ANDROID_SDK_ROOT, GITHUB_RUN_ID, USER, XDG_CONFIG_HOME, RUNNER_TEMP, GITHUB_HEAD_REF, JAVA_HOME_11_X64, XDG_RUNTIME_DIR, HOME]
+2026-12-23T09:56:59.680+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.LogToClient] About to start relaying all logs to the client via the connection.
+2026-12-23T09:56:59.680+0000 [INFO] [org.gradle.launcher.daemon.server.exec.LogToClient] The client will now receive all logging from the daemon (pid: 2259). The daemon log file: /home/runner/.gradle/daemon/8.11.1/daemon-2259.out.log
+2026-12-23T09:56:59.681+0000 [INFO] [org.gradle.launcher.daemon.server.exec.LogAndCheckHealth] Starting 3rd build in daemon [uptime: 2 mins 57.793 secs, performance: 99%, GC rate: 0.00/s, heap usage: 0% of 4 GiB]
+2026-12-23T09:56:59.681+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.ExecuteBuild] The daemon has started executing the build.
+2026-12-23T09:56:59.681+0000 [DEBUG] [org.gradle.launcher.daemon.server.exec.ExecuteBuild] Executing build with daemon context: DefaultDaemonContext[uid=2a0326e7-2673-4bc2-b7cc-d7f7a0555930,javaHome=/usr/lib/jvm/temurin-21-jdk-amd64,javaVersion=21,javaVendor=Eclipse Adoptium,daemonRegistryDir=/home/runner/.gradle/daemon,pid=2259,idleTimeout=10800000,priority=NORMAL,applyInstrumentationAgent=true,nativeServicesMode=ENABLED,daemonOpts=-Xmx4g,-Dfile.encoding=UTF-8,-Duser.country,-Duser.language=en,-Duser.variant]
+Caught exception: Already watching path: /home/runner/work/iDuanJu/iDuanJu/android/app/build/python/env/release/lib/python3.11/site-packages/_distutils_hack
 e: file:///home/runner/work/iDuanJu/iDuanJu/android/app/src/main/java/app/iduanju/ui/profile/SourcesScreen.kt:143:13 @Composable invocations can only happen from the context of a @Composable function
 e: file:///home/runner/work/iDuanJu/iDuanJu/android/app/src/main/java/app/iduanju/ui/profile/SourcesScreen.kt:148:17 @Composable invocations can only happen from the context of a @Composable function
 e: file:///home/runner/work/iDuanJu/iDuanJu/android/app/src/main/java/app/iduanju/ui/profile/SourcesScreen.kt:150:17 @Composable invocations can only happen from the context of a @Composable function
