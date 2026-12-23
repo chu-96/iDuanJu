@@ -140,6 +140,8 @@ fun SourcesScreen(onBack: () -> Unit) {
             RowDivider()
             SwitchRow("工具入口", Icons.Filled.Build, "显示工具库、收藏和最近结果", ia.settings.showToolsTab) {
                 ia.settings.updateShowToolsTab(it)
+            }
+            RowDivider()
             SwitchRow("底部 TVBox 入口", Icons.Filled.Tv, "默认关闭；开启后在底部导航栏（平板侧栏）显示「TVBox」标签", ia.settings.showTVBoxTab) {
                 ia.settings.updateShowTVBoxTab(it)
                 if (!it) ia.tvbox.unloadJars()
