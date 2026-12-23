@@ -188,6 +188,33 @@ fun MusicHomePage(
             fmIsPersonalized = false
             return
         }
+        if (!app.iduanju.BuildConfig.MUSIC_CRASH_FIX) {
+            // dual: legacy 1.0.36.1 behavior, unchanged
+            loadingCharts = true
+            val allowSet = installedMusicPlugins.mapTo(HashSet()) { it.id }
+            val res = MusicProviderHub.fetchCharts(listOf(MusicSourceKind.PLUGIN), emptyMap(), force)
+            charts = res.filter { it.pluginId in allowSet }
+            val dailyRes = MusicProviderHub.fetchDailyRecommendations(listOf(MusicSourceKind.PLUGIN), emptyMap(), force)
+            dailyTracks = dailyRes.tracks.filter { it.pluginId in allowSet }
+            dailyIsPersonalized = dailyRes.isPersonalized && dailyTracks.isNotEmpty()
+            val recRes = MusicProviderHub.fetchRecommendedPlaylists(listOf(MusicSourceKind.PLUGIN), emptyMap(), force)
+            recommendedPlaylists = recRes.playlists.filter { it.pluginId in allowSet }
+            recPlaylistsPersonalized = recRes.isPersonalized && recommendedPlaylists.isNotEmpty()
+            val fmRes = MusicProviderHub.fetchPersonalFM(listOf(MusicSourceKind.PLUGIN), emptyMap())
+            fmTracks = fmRes.tracks.filter { it.pluginId in allowSet }
+            fmIsPersonalized = fmRes.isPersonalized && fmTracks.isNotEmpty()
+            fmSourceLabel = fmRes.sourceLabel
+            loadingCharts = false
+            if (store.hasAnyLoggedInSource && (force || store.cloudPlaylists.isEmpty())) {
+                scope.launch { store.syncCloudPlaylists() }
+            }
+            val firstTrack = dailyTracks.firstOrNull() ?: charts.firstOrNull()?.tracks?.firstOrNull()
+            if (firstTrack != null) {
+                val lrc = MusicProviderHub.fetchLyrics(firstTrack, store.settings.lrclibEnabled, emptyMap())
+                MusicLyricsParser.pickYueqianHook(lrc)?.let { yueqianHook = it }
+            }
+            return
+        }
         // Single-flight is enforced by callers; each section is time-boxed and
         // failure-isolated so one hung plugin can neither freeze the page
         // (plugin calls queue on a single thread per plugin) nor crash it.
@@ -343,7 +370,7 @@ fun MusicHomePage(
     // all fired on page open, launching three concurrent reloads that queued
     // duplicate calls on each plugin's single thread and froze/crashed the page.
     var firstMusicLoad by remember { mutableStateOf(true) }
-    LaunchedEffect(enabledSourcesKey, store.loginFingerprint) {
+    if (app.iduanju.BuildConfig.MUSIC_CRASH_FIX) LaunchedEffect(enabledSourcesKey, store.loginFingerprint) {
         val ids = installedMusicPlugins.map { it.id }
         if (chartPluginId != null && chartPluginId !in ids) {
             chartPluginId = ids.singleOrNull()
@@ -360,6 +387,39 @@ fun MusicHomePage(
         if (force || charts.isEmpty() || recommendedPlaylists.isEmpty()) reloadCharts(force)
         if (store.hasAnyLoggedInSource && store.cloudPlaylists.isEmpty()) {
             runCatching { store.syncCloudPlaylists() }
+        }
+    } else {
+        // dual: legacy three effects, unchanged from 1.0.36.1
+        LaunchedEffect(Unit) {
+            val ids = installedMusicPlugins.map { it.id }
+            if (chartPluginId != null && chartPluginId !in ids) {
+                chartPluginId = ids.singleOrNull()
+            } else if (chartPluginId == null && ids.size == 1) {
+                chartPluginId = ids.first()
+            }
+            if (charts.isEmpty() || recommendedPlaylists.isEmpty()) reloadCharts(false)
+            if (store.hasAnyLoggedInSource && store.cloudPlaylists.isEmpty()) {
+                store.syncCloudPlaylists()
+            }
+        }
+        LaunchedEffect(enabledSourcesKey) {
+            val ids = installedMusicPlugins.map { it.id }
+            if (chartPluginId != null && chartPluginId !in ids) {
+                chartPluginId = ids.singleOrNull()
+            } else if (chartPluginId == null && ids.size == 1) {
+                chartPluginId = ids.first()
+            }
+            val allowSet = ids.toSet()
+            charts = charts.filter { it.pluginId in allowSet }
+            recommendedPlaylists = recommendedPlaylists.filter { it.pluginId in allowSet }
+            dailyTracks = dailyTracks.filter { it.pluginId in allowSet }
+            fmTracks = fmTracks.filter { it.pluginId in allowSet }
+            reloadCharts(true)
+        }
+        LaunchedEffect(store.loginFingerprint) {
+            if (installedMusicPlugins.isNotEmpty()) {
+                reloadCharts(true)
+            }
         }
     }
 
