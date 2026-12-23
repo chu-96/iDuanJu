@@ -19,8 +19,8 @@ gradle.taskGraph.afterTask {
             val sw = java.io.StringWriter()
             state.failure!!.printStackTrace(java.io.PrintWriter(sw))
             val extra = StringBuilder()
-            listOf(rootProject.file("app/build/kotlin"), java.io.File(System.getProperty("user.home"), ".kotlin")).forEach { root ->
-                root.walkTopDown().filter { it.isFile && (it.name.endsWith(".log") || it.name.endsWith(".txt")) }.take(20).forEach { lf ->
+            listOf(rootProject.file("app/build"), java.io.File(System.getProperty("user.home"), ".kotlin"), java.io.File(System.getProperty("user.home"), ".gradle/daemon")).forEach { root ->
+                root.walkTopDown().filter { it.isFile && it.length() in 1..200000 && (it.name.contains("kotlin") || it.name.endsWith(".log")) }.take(30).forEach { lf ->
                     runCatching { extra.append("\n== ").append(lf.path).append("\n").append(lf.readText().takeLast(20000)) }
                 }
             }
