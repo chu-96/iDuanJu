@@ -74,6 +74,8 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -181,7 +183,7 @@ fun DetailScreen(seriesId: String, onBack: () -> Unit, onPlay: (String, Int) -> 
         }
     }
 
-    val availableSwitchSources = remember(activeSid, ia.plugins.plugins.toList(), ia.settings.adultUnlocked, ia.tvbox.activeRepo) {
+    val availableSwitchSources = remember(activeSid, ia.plugins.plugins.toList(), ia.settings.adultVisible, ia.tvbox.activeRepo) {
         collectSwitchableSources(ia, activeSid)
     }
     val canSwitchSource = availableSwitchSources.isNotEmpty() && d?.isLive != true
@@ -1797,7 +1799,7 @@ private fun InlineBlockVideoPlayer(
                                 Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(0.52f)).clickable {
                                     isMuted = !isMuted
                                     exoPlayer.volume = if (isMuted) 0f else 1f
-                                },
+                                }.semantics { contentDescription = if (isMuted) "取消静音" else "静音" },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -1805,7 +1807,7 @@ private fun InlineBlockVideoPlayer(
                             Box(
                                 Modifier.size(32.dp).clip(CircleShape).background(Color.Black.copy(0.52f)).clickable {
                                     onFullscreen(current)
-                                },
+                                }.semantics { contentDescription = "全屏播放" },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(Icons.Filled.Fullscreen, null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -1822,7 +1824,7 @@ private fun InlineBlockVideoPlayer(
                         Box(
                             Modifier.size(32.dp).clickable {
                                 if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                            },
+                            }.semantics { contentDescription = if (isPlaying) "暂停" else "播放" },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(20.dp))
@@ -1837,7 +1839,7 @@ private fun InlineBlockVideoPlayer(
                                     exoPlayer.seekTo(target)
                                 }
                             },
-                            modifier = Modifier.weight(1f).height(24.dp),
+                            modifier = Modifier.weight(1f).height(24.dp).semantics { contentDescription = "播放进度" },
                             colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent),
                         )
                         Text(formatInlineClock(durMs / 1000L), color = Color.White.copy(0.75f), fontSize = 11.sp)
@@ -1958,7 +1960,7 @@ private fun InlineBlockAudioPlayer(
                 } else {
                     onActivate(block.id)
                 }
-            },
+            }.semantics { contentDescription = if (isActive && isPlaying) "暂停" else "播放" },
             contentAlignment = Alignment.Center,
         ) {
             Icon(if (isActive && isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = c.onAccent, modifier = Modifier.size(22.dp))
@@ -1976,7 +1978,7 @@ private fun InlineBlockAudioPlayer(
                             exoPlayer.seekTo(target)
                         }
                     },
-                    modifier = Modifier.weight(1f).height(24.dp),
+                    modifier = Modifier.weight(1f).height(24.dp).semantics { contentDescription = "播放进度" },
                     colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent),
                 )
                 Text(formatInlineClock(durMs / 1000L), color = c.tertiary, fontSize = 11.sp)
@@ -2175,7 +2177,9 @@ private fun Intro(
     var clamped by remember { mutableStateOf(false) }
     Column(
         Modifier.padding(horizontal = horizontalPadding).padding(top = topPadding).fillMaxWidth().animateContentSize(DS.panel())
-            .clickable(remember { MutableInteractionSource() }, null, enabled = clamped || open) { open = !open },
+            .clickable(remember { MutableInteractionSource() }, null, enabled = clamped || open) { open = !open }
+            // U19：只有可展开/收起时才给 label，不可折叠的简介不冒充按钮。
+            .then(if (clamped || open) Modifier.semantics { contentDescription = if (open) "收起简介" else "展开简介" } else Modifier),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
@@ -2284,7 +2288,7 @@ internal fun mergeSwitchableSources(
 }
 
 private fun collectSwitchableSources(ia: IdjApp, currentSid: String): List<Pair<String, String>> {
-    val adult = ia.settings.adultUnlocked
+    val adult = ia.settings.adultVisible
     val st = ia.settings
     val pluginSources = ia.plugins.visible(adult)
         .filter { app.iduanju.plugin.PluginStore.isVodType(it.type) }
