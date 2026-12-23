@@ -25,11 +25,11 @@ class MusicPlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        promoteToForeground()
+        if (app.iduanju.BuildConfig.MUSIC_CRASH_FIX) promoteToForeground()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!promoteToForeground()) {
+        if (app.iduanju.BuildConfig.MUSIC_CRASH_FIX && !promoteToForeground()) {
             stopSelf()
             return START_NOT_STICKY
         }

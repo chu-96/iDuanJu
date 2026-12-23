@@ -74,14 +74,14 @@ class MusicPlayerController(
     private val appCtx = ctx.applicationContext
     // SupervisorJob alone does not swallow launch exceptions; without a handler
     // any resolve/lyrics/plugin failure in a launch crashes the whole app.
-    private val scope = CoroutineScope(
+    private val scope = if (app.iduanju.BuildConfig.MUSIC_CRASH_FIX) CoroutineScope(
         SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e ->
             if (e !is CancellationException) {
                 isLoading = false
                 statusMessage = "音乐播放出错，已自动恢复"
             }
         },
-    )
+    ) else CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val okHttp = OkHttpClient.Builder()
         .proxy(java.net.Proxy.NO_PROXY)
@@ -250,7 +250,7 @@ class MusicPlayerController(
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
                 if (playing) {
-                    runCatching { androidx.core.content.ContextCompat.startForegroundService(appCtx, Intent(appCtx, MusicPlaybackService::class.java)) }
+                    runCatching { if (app.iduanju.BuildConfig.MUSIC_CRASH_FIX) androidx.core.content.ContextCompat.startForegroundService(appCtx, Intent(appCtx, MusicPlaybackService::class.java)) else appCtx.startService(Intent(appCtx, MusicPlaybackService::class.java)) }
                     startPoller()
                 } else {
                     stopPoller()
@@ -808,7 +808,7 @@ class MusicPlayerController(
         } else if (resolved.entitlement == MusicEntitlement.PREVIEW) {
             statusMessage = "当前歌曲仅返回试听片段，可点「换源」切其他平台或登录账号"
         }
-        runCatching { androidx.core.content.ContextCompat.startForegroundService(appCtx, Intent(appCtx, MusicPlaybackService::class.java)) }
+        runCatching { if (app.iduanju.BuildConfig.MUSIC_CRASH_FIX) androidx.core.content.ContextCompat.startForegroundService(appCtx, Intent(appCtx, MusicPlaybackService::class.java)) else appCtx.startService(Intent(appCtx, MusicPlaybackService::class.java)) }
     }
 
     fun refreshSignalPathOutput() {
@@ -918,7 +918,12 @@ class MusicPlayerController(
                     val body = resp.body ?: return@launch
                     val len = body.contentLength()
                     if (len > 45L * 1024L * 1024L) return@launch
-                    store.cacheAudioStreamOffMain(body.byteStream(), track, url, 45L * 1024L * 1024L)
+                    if (app.iduanju.BuildConfig.MUSIC_CRASH_FIX) {
+                        store.cacheAudioStreamOffMain(body.byteStream(), track, url, 45L * 1024L * 1024L)
+                    } else {
+                        val bytes = body.bytes()
+                        if (bytes.size <= 45 * 1024 * 1024) store.cacheAudioBytesOffMain(bytes, track, url)
+                    }
                 }
             }
         }
