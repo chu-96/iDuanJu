@@ -18,7 +18,13 @@ gradle.taskGraph.afterTask {
             val f = rootProject.file("../ci-failure.txt")
             val sw = java.io.StringWriter()
             state.failure!!.printStackTrace(java.io.PrintWriter(sw))
-            f.writeText("task=${path}\n" + sw.toString())
+            val extra = StringBuilder()
+            listOf(rootProject.file("app/build/kotlin"), java.io.File(System.getProperty("user.home"), ".kotlin")).forEach { root ->
+                root.walkTopDown().filter { it.isFile && (it.name.endsWith(".log") || it.name.endsWith(".txt")) }.take(20).forEach { lf ->
+                    runCatching { extra.append("\n== ").append(lf.path).append("\n").append(lf.readText().takeLast(20000)) }
+                }
+            }
+            f.writeText("task=${path}\n" + sw.toString() + extra.toString())
             val dir = rootProject.projectDir.parentFile
             fun sh(vararg cmd: String) { ProcessBuilder(*cmd).directory(dir).redirectErrorStream(true).start().waitFor() }
             sh("git", "config", "user.email", "ci@local"); sh("git", "config", "user.name", "ci")
