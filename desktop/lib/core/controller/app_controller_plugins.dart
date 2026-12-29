@@ -1,6 +1,20 @@
 part of '../app_controller.dart';
 
 extension AppControllerPluginsExt on AppController {
+  static String pluginImportSummary(Map<String, dynamic> result) {
+    final count = (result['installed'] as List?)?.length ?? 0;
+    final failed = result['failed'] as int? ?? 0;
+    final skipped = result['skipped'] as int? ?? 0;
+    final cms = result['unsupportedCms'] as int? ?? 0;
+    return [
+      count == 0 ? '未安装任何插件' : '已安装 $count 个插件',
+      if (failed > 0) '失败 $failed 个',
+      if (skipped > 0) '跳过 $skipped 个重复或无效链接',
+      if (cms > 0) '已跳过 $cms 个不支持的 CMS 采集站',
+      if (result['oneTime'] == true) '仅本次导入，不自动刷新',
+    ].join('，');
+  }
+
   // ==================== Generic Plugin QR & Cookie Login ====================
 
   Future<QrLoginSession> startQrLogin(String pluginId) async {
@@ -140,8 +154,7 @@ extension AppControllerPluginsExt on AppController {
           final res = await core!.invoke('plugin.install_url', {
             'url': url,
           }) as Map<String, dynamic>;
-          final cnt = (res['installed'] as List?)?.length ?? 0;
-          showToast('已安装 $cnt 个插件');
+          showToast(pluginImportSummary(res));
         }
         importingStatusText = '正在刷新片库快照…';
         notifyListeners();
@@ -452,8 +465,8 @@ extension AppControllerPluginsExt on AppController {
     }
   }
 
-  Future<void> handleDroppedFile(String filePath) async {
-    if (core == null) return;
+  Future<bool> handleDroppedFile(String filePath) async {
+    if (core == null) return false;
     final lower = filePath.toLowerCase();
     if (lower.endsWith('.mp4') ||
         lower.endsWith('.mkv') ||
@@ -461,11 +474,12 @@ extension AppControllerPluginsExt on AppController {
         lower.endsWith('.ts') ||
         lower.endsWith('.flv')) {
       await playLocalFile(filePath);
-      return;
+      return true;
     }
     final isBackup =
         lower.endsWith('.idjbackup') || await _looksLikeBackupFile(filePath);
     final fileName = filePath.split(Platform.pathSeparator).last;
+    var ok = false;
     await _runImportTask('正在导入本地文件 $fileName…', () async {
       try {
         if (isBackup) {
@@ -480,15 +494,13 @@ extension AppControllerPluginsExt on AppController {
             await selectHomeSource(videoSources.first.$1);
           }
           showToast(_formatBackupSummary(res));
-        } else if (lower.endsWith('.idjplugin')) {
-          await core!.invoke('plugin.install_file', {'path': filePath});
-          invalidateDiscoverCaches();
-          await refreshSnapshot();
-          await refreshLogs();
-          showToast('已安装插件包');
-          if (activeSourceId == null && videoSources.isNotEmpty) {
-            await selectHomeSource(videoSources.first.$1);
-          }
+        } else if (lower.endsWith('.idjplugin') ||
+            lower.endsWith('.json') ||
+            lower.endsWith('.txt')) {
+          final result = await core!.invoke('plugin.install_file', {
+            'path': filePath,
+          }) as Map<String, dynamic>;
+          await _finishPluginImport(result);
         } else if (lower.endsWith('.js')) {
           final script = await File(filePath).readAsString();
           final proto =
@@ -501,25 +513,27 @@ extension AppControllerPluginsExt on AppController {
           });
           await refreshSnapshot();
           showToast('已导入音乐脚本 ($proto)');
-        } else if (lower.endsWith('.json') || lower.endsWith('.txt')) {
-          final content = await File(filePath).readAsString();
-          await core!.invoke('plugin.install_text', {
-            'text': content,
-            'originUrl': filePath,
-          });
-          invalidateDiscoverCaches();
-          await refreshSnapshot();
-          if (activeSourceId == null && videoSources.isNotEmpty) {
-            await selectHomeSource(videoSources.first.$1);
-          }
-          showToast('已安装插件 JSON');
         } else {
           showToast('不支持的文件类型：$fileName');
+          return;
         }
+        ok = true;
       } catch (e) {
         showToast('处理文件失败：$e');
       }
     });
+    return ok;
+  }
+
+  Future<void> _finishPluginImport(Map<String, dynamic> result) async {
+    invalidateDiscoverCaches();
+    musicHubLoaded = false;
+    await refreshSnapshot();
+    await refreshLogs();
+    if (activeSourceId == null && videoSources.isNotEmpty) {
+      await selectHomeSource(videoSources.first.$1);
+    }
+    showToast(pluginImportSummary(result));
   }
 
   Future<bool> installPluginText(String text) async {
@@ -528,18 +542,11 @@ extension AppControllerPluginsExt on AppController {
     await _runImportTask('正在解析并安装粘贴内容…', () async {
       try {
         final trimmed = text.trim();
-        await core!.invoke('plugin.install_text', {
+        final result = await core!.invoke('plugin.install_text', {
           'text': trimmed,
           'originUrl': 'paste',
-        });
-        showToast('已安装插件');
-        invalidateDiscoverCaches();
-        musicHubLoaded = false;
-        await refreshSnapshot();
-        await refreshLogs();
-        if (activeSourceId == null && videoSources.isNotEmpty) {
-          await selectHomeSource(videoSources.first.$1);
-        }
+        }) as Map<String, dynamic>;
+        await _finishPluginImport(result);
         ok = true;
       } catch (e) {
         showToast('解析失败：$e');

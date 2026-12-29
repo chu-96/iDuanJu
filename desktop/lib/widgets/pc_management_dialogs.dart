@@ -54,18 +54,18 @@ class _AddPluginOrCmsDialogState extends State<AddPluginOrCmsDialog> {
   Future<void> _pickFile() async {
     final res = await FilePicker.platform.pickFiles(
       type: Platform.isMacOS ? FileType.any : FileType.custom,
-      allowedExtensions: Platform.isMacOS ? null : ['idjplugin', 'idjbackup', 'json', 'js'],
+      allowedExtensions: Platform.isMacOS ? null : ['idjplugin', 'idjbackup', 'json', 'txt', 'js'],
     );
     final path = res?.files.single.path;
     if (path == null) return;
-    await widget.ctrl.handleDroppedFile(path);
-    if (mounted) Navigator.of(context).pop(true);
+    final ok = await widget.ctrl.handleDroppedFile(path);
+    if (ok && mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _importPasted() async {
     final text = _pasteCtrl.text.trim();
     if (text.isEmpty) {
-      widget.ctrl.showToast('请先粘贴插件 JSON 内容');
+      widget.ctrl.showToast('请先粘贴插件或订阅 JSON');
       return;
     }
     final ok = await widget.ctrl.installPluginText(text);
@@ -166,7 +166,7 @@ class _AddPluginOrCmsDialogState extends State<AddPluginOrCmsDialog> {
                       key: const ValueKey('p_paste'),
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('直接粘贴插件包 JSON',
+                        Text('粘贴插件包或订阅 JSON',
                             style: TextStyle(color: c.text, fontSize: 13.5, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 10),
                         Container(
@@ -184,7 +184,7 @@ class _AddPluginOrCmsDialogState extends State<AddPluginOrCmsDialog> {
                             style: IdjFonts.monoStyle(color: c.text, fontSize: 12, height: 1.4),
                             decoration: InputDecoration(
                               border: InputBorder.none,
-                              hintText: '粘贴 .idjplugin 全文 JSON…',
+                              hintText: '本地订阅需包含完整插件链接，仅导入一次。自动刷新请用在线链接。',
                               hintStyle: TextStyle(color: c.tertiary, fontSize: 12.5),
                             ),
                           ),

@@ -39,6 +39,10 @@ pub(crate) fn compare_versions(a: &str, b: &str) -> Ordering {
 }
 
 pub(crate) fn parse_subscription_entries(val: &Value, base_url: &Url) -> Vec<PluginSubscriptionEntry> {
+    subscription_entries(val, Some(base_url))
+}
+
+fn subscription_entries(val: &Value, base: Option<&Url>) -> Vec<PluginSubscriptionEntry> {
     let Some(arr) = val.get("plugins").and_then(|v| v.as_array()) else {
         return Vec::new();
     };
@@ -55,10 +59,13 @@ pub(crate) fn parse_subscription_entries(val: &Value, base_url: &Url) -> Vec<Plu
         if raw_url.is_empty() {
             continue;
         }
-        let resolved_url = base_url
-            .join(raw_url)
-            .map(|u| u.to_string())
-            .unwrap_or_else(|_| raw_url.to_string());
+        let Ok(url) = Url::options().base_url(base).parse(raw_url) else {
+            continue;
+        };
+        if !matches!(url.scheme(), "http" | "https") || !url.has_host() {
+            continue;
+        }
+        let resolved_url = url.to_string();
         if !seen_urls.insert(resolved_url.clone()) {
             continue;
         }
@@ -88,14 +95,53 @@ pub(crate) fn parse_subscription_entries(val: &Value, base_url: &Url) -> Vec<Plu
     entries
 }
 
-fn build_plugin_http_client() -> Result<reqwest::Client, (String, String)> {
-    crate::net_proxy::apply_proxy_policy(
-        reqwest::Client::builder()
-            .connect_timeout(std::time::Duration::from_secs(10))
-            .timeout(std::time::Duration::from_secs(25)),
-    )
-    .build()
-    .map_err(|e| ("E_INTERNAL".into(), e.to_string()))
+fn allowed_plugin_url(url: &Url, allow_insecure: bool) -> bool {
+    matches!(url.scheme(), "http" | "https")
+        && url.has_host()
+        && (allow_insecure
+            || (url.scheme() == "https"
+                && url.port().is_none()
+                && url.username().is_empty()
+                && url.password().is_none()
+                && matches!(url.host(), Some(url::Host::Domain(h)) if !is_blocked_private_host(h.trim_end_matches('.')))))
+}
+
+// Filter the addresses used for the actual connection, including redirects.
+struct PluginDns;
+impl reqwest::dns::Resolve for PluginDns {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        Box::pin(async move {
+            let addresses = tokio::net::lookup_host((name.as_str(), 0))
+                .await?
+                .filter(|addr| !crate::security::is_blocked_ip(addr.ip().to_canonical()))
+                .collect::<Vec<_>>();
+            if addresses.is_empty() {
+                return Err(
+                    std::io::Error::new(std::io::ErrorKind::PermissionDenied, "没有可用的公网地址").into(),
+                );
+            }
+            Ok(Box::new(addresses.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
+}
+
+fn build_plugin_http_client(allow_insecure: bool) -> Result<reqwest::Client, (String, String)> {
+    let mut builder = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(25))
+        .redirect(reqwest::redirect::Policy::custom(move |attempt| {
+            if attempt.previous().len() >= 10 || !allowed_plugin_url(attempt.url(), allow_insecure) {
+                attempt.error("插件地址重定向被拒绝")
+            } else {
+                attempt.follow()
+            }
+        }));
+    if !allow_insecure {
+        builder = builder.dns_resolver(std::sync::Arc::new(PluginDns));
+    }
+    crate::net_proxy::apply_proxy_policy(builder)
+        .build()
+        .map_err(|e| ("E_INTERNAL".into(), e.to_string()))
 }
 
 impl CoreEngine {
@@ -359,10 +405,13 @@ impl CoreEngine {
         let parsed =
             Url::parse(url_str).map_err(|_| ("E_PARSE".into(), "请输入有效的 HTTP/HTTPS 链接".into()))?;
         let allow_insecure = self.store.read().state.settings.allow_insecure_plugin_urls;
-        if !allow_insecure && is_blocked_private_host(parsed.host_str().unwrap_or("")) {
-            return Err(("E_PERMISSION".into(), "禁止从本机或内网地址导入插件".into()));
+        if !allowed_plugin_url(&parsed, allow_insecure) {
+            return Err((
+                "E_PERMISSION".into(),
+                "请使用无凭证的公网 HTTPS 插件地址，自建服务请检查订阅安全设置".into(),
+            ));
         }
-        let client = build_plugin_http_client()?;
+        let client = build_plugin_http_client(allow_insecure)?;
         let resp = client
             .get(parsed.clone())
             .send()
@@ -405,6 +454,90 @@ impl CoreEngine {
         Err(("E_PARSE".into(), "无法识别的插件包或 manifest 格式".into()))
     }
 
+    pub(super) async fn install_local_plugin_text(
+        &self,
+        text: &str,
+        origin: Option<String>,
+    ) -> Result<Value, (String, String)> {
+        let text = text.trim().trim_start_matches('\u{feff}');
+        let val: Value = serde_json::from_str(text)
+            .map_err(|e| ("E_PARSE".into(), format!("无效的插件或订阅 JSON：{e}")))?;
+        if val.get("manifest").is_none() && (val.get("plugins").is_some() || val.get("cms").is_some()) {
+            return self.install_subscription(&val, None).await;
+        }
+        self.install_plugin_archive_text(text, origin)
+    }
+
+    // Local files and pasted JSON have no refresh URL. Never resolve a relative
+    // plugin URL against a file path, or persist that path as an online feed.
+    async fn install_subscription(&self, val: &Value, base: Option<&Url>) -> Result<Value, (String, String)> {
+        let cms = val["cms"].as_array().map_or(0, Vec::len);
+        let total = val["plugins"].as_array().map_or(0, Vec::len);
+        let entries = subscription_entries(val, base);
+        if entries.is_empty() {
+            let reason = if total == 0 && cms > 0 {
+                "此订阅仅包含 CMS 采集站，当前版本已停止支持 CMS"
+            } else if total == 0 {
+                "订阅中没有可安装的插件"
+            } else if base.is_none() {
+                "本地订阅需要完整插件链接，含相对路径的订阅请通过在线地址导入"
+            } else {
+                "订阅中没有有效的插件链接"
+            };
+            return Err(("E_PARSE".into(), reason.into()));
+        }
+        let urls: Vec<_> = entries.iter().map(|e| e.url.clone()).collect();
+        let mut results = stream::iter(urls)
+            .map(|u| async move { self.install_single_plugin_url(&u).await })
+            .buffer_unordered(SUBSCRIPTION_CONCURRENCY);
+        let mut installed = Vec::new();
+        let mut failed = 0;
+        let mut first_error = None;
+        while let Some(result) = results.next().await {
+            match result {
+                Ok(v) => {
+                    if let Some(items) = v["installed"].as_array() {
+                        installed.extend(items.iter().cloned());
+                    }
+                }
+                Err(err) => {
+                    failed += 1;
+                    first_error.get_or_insert(err);
+                }
+            }
+        }
+        if installed.is_empty() {
+            let (code, reason) = first_error.unwrap_or_else(|| ("E_PARSE".into(), "无可用插件".into()));
+            return Err((code, format!("未安装任何插件，失败 {failed} 个：{reason}")));
+        }
+        let mut result = json!({
+            "installed": installed,
+            "failed": failed, "skipped": total - entries.len(), "unsupportedCms": cms,
+            "oneTime": base.is_none()
+        });
+        if let Some(url) = base {
+            let sub = PluginSubscription {
+                url: url.to_string(),
+                name: val["name"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or("插件订阅")
+                    .to_string(),
+                updated_at_ms: chrono::Utc::now().timestamp_millis(),
+                plugin_count: entries.len(),
+                entries,
+                last_error: None,
+            };
+            let mut store = self.store.write();
+            store.state.subscriptions.retain(|x| x.url != sub.url);
+            store.state.subscriptions.push(sub.clone());
+            store.save().map_err(|e| ("E_IO".to_string(), e))?;
+            result["subscription"] = json!(sub);
+        }
+        Ok(result)
+    }
+
     pub(super) async fn install_from_url(&self, url_str: &str) -> Result<Value, (String, String)> {
         let (parsed, text) = self.fetch_plugin_url_text(url_str).await?;
         let val: Value = serde_json::from_str(&text)
@@ -429,45 +562,8 @@ impl CoreEngine {
                 serde_json::to_string(&archive).map_err(|e| ("E_INTERNAL".into(), e.to_string()))?;
             return self.install_plugin_archive_text(&arch_text, Some(url_str.to_string()));
         }
-        // Case 3: Subscription JSON `{ name, plugins: [...] }`
-        if val.get("plugins").and_then(|v| v.as_array()).is_some() {
-            let sub_name = val
-                .get("name")
-                .and_then(|v| v.as_str())
-                .filter(|s| !s.trim().is_empty())
-                .unwrap_or("插件订阅")
-                .trim()
-                .to_string();
-            let entries = parse_subscription_entries(&val, &parsed);
-            let entry_urls: Vec<String> = entries.iter().map(|e| e.url.clone()).collect();
-            let results: Vec<Result<Value, (String, String)>> = stream::iter(entry_urls)
-                .map(|u| async move { self.install_single_plugin_url(&u).await })
-                .buffer_unordered(SUBSCRIPTION_CONCURRENCY)
-                .collect()
-                .await;
-            let mut installed_list = Vec::new();
-            for res in results {
-                if let Ok(v) = res {
-                    if let Some(arr) = v.get("installed").and_then(|x| x.as_array()) {
-                        installed_list.extend(arr.clone());
-                    }
-                }
-            }
-            let sub = PluginSubscription {
-                url: url_str.to_string(),
-                name: sub_name,
-                updated_at_ms: chrono::Utc::now().timestamp_millis(),
-                plugin_count: entries.len(),
-                entries,
-                last_error: None,
-            };
-            {
-                let mut s = self.store.write();
-                s.state.subscriptions.retain(|x| x.url != url_str);
-                s.state.subscriptions.push(sub.clone());
-                let _ = s.save();
-            }
-            return Ok(json!({ "installed": installed_list, "subscription": sub }));
+        if val.get("plugins").is_some() || val.get("cms").is_some() {
+            return self.install_subscription(&val, Some(&parsed)).await;
         }
         Err(("E_PARSE".into(), "无法识别的插件或订阅格式".into()))
     }
@@ -859,5 +955,70 @@ mod tests {
         assert_eq!(entries[0].plugin_type, "shortdrama");
         assert_eq!(entries[1].url, "https://cdn.example.com/b.idjplugin");
         assert_eq!(entries[1].author, "Bob");
+    }
+
+    #[test]
+    fn local_subscription_rpc_handles_paste_file_mixed_and_unsupported_entries() {
+        let tmp = std::env::temp_dir().join(format!("idj_sub_{}", uuid::Uuid::new_v4()));
+        let engine = CoreEngine::init(tmp.clone()).unwrap();
+        for (doc, reason) in [
+            (json!({"plugins":[],"cms":[{"api":"https://example.org"}]}), "CMS"),
+            (json!({"plugins":[]}), "没有可安装"),
+            (json!({"plugins":[{"url":"relative.json"}]}), "在线地址"),
+            (
+                json!({"plugins":[{"url":"http://127.0.0.1:1/demo"}]}),
+                "未安装任何插件",
+            ),
+        ] {
+            let r = engine.invoke(
+                "plugin.install_text",
+                json!({"text":doc.to_string(),"originUrl":"paste"}),
+            );
+            assert!(r.error.unwrap().message.contains(reason));
+        }
+        assert!(engine.store.read().state.subscriptions.is_empty());
+        // Use a loopback-only fake feed. No third-party plugin or external request is involved.
+        engine.store.write().state.settings.allow_insecure_plugin_urls = true;
+        let listener = engine
+            .rt
+            .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+            .unwrap();
+        let root = format!("http://{}", listener.local_addr().unwrap());
+        let app = axum::Router::new()
+            .route("/feed", axum::routing::get(|| async { r#"{"plugins":[{"manifest":"demo"}]}"# }))
+            .route("/demo", axum::routing::get(|| async {
+                json!({"manifest":{"schema":1,"id":"com.test.sub","name":"Demo","type":"video",
+                    "author":{"name":"QA"},"version":"1.0.0","minAppVersion":"1.0","adult":false,
+                    "permissions":{"http":["example.com"]},"entry":"main.js","capabilities":["home","detail","play"]},
+                    "files":{"main.js":"export default {};"}}).to_string()
+            }));
+        let server = engine
+            .rt
+            .spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let doc = json!({"plugins":[{"url":format!("{root}/demo")},{"manifest":format!("{root}/demo")},
+            {"downloadUrl":format!("{root}/missing")},{"url":"relative.json"}],"cms":[{}]});
+        let path = tmp.join("subscription.json");
+        let text = format!("\u{feff}{doc}");
+        std::fs::write(&path, &text).unwrap();
+        for r in [
+            engine.invoke("plugin.install_text", json!({"text":text,"originUrl":"paste"})),
+            engine.invoke("plugin.install_file", json!({"path":path})),
+        ] {
+            assert!(r.ok, "{:?}", r.error);
+            let result = r.data.unwrap();
+            assert_eq!(result["installed"][0]["id"], "com.test.sub");
+            assert_eq!(result["failed"], 1);
+            assert_eq!(result["skipped"], 2);
+            assert_eq!(result["unsupportedCms"], 1);
+            assert_eq!(result["oneTime"], true);
+        }
+        assert!(engine.store.read().state.subscriptions.is_empty());
+        let online = engine.invoke("plugin.install_url", json!({"url":format!("{root}/feed")}));
+        assert!(online.ok, "{:?}", online.error);
+        assert_eq!(engine.store.read().state.subscriptions.len(), 1);
+        assert_eq!(engine.store.read().state.plugins.len(), 1);
+        server.abort();
+        drop(engine);
+        let _ = std::fs::remove_dir_all(tmp);
     }
 }

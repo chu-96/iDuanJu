@@ -30,8 +30,8 @@ android {
         applicationId = if (isSou) "app.iduanju.sou" else "app.iduanju.dual"
         minSdk = MIN_SDK_VERSION
         targetSdk = 35
-        versionCode = 239
-        versionName = if (isSou) "1.0.38-sou" else "1.0.38-dual"
+        versionCode = 240
+        versionName = if (isSou) "1.0.39-sou" else "1.0.39-dual"
         manifestPlaceholders["appLabel"] = if (isSou) "sou" else "i短剧.双开"
         // sou-only music crash fix (1.0.36.2); dual keeps 1.0.36.1 music behavior
         buildConfigField("boolean", "MUSIC_CRASH_FIX", isSou.toString())
